@@ -1,0 +1,20 @@
+/* Use the same compact IRC palette for topic and Nick completion. */
+dialog.irc-color-picker[open]{display:flex;flex-direction:row;flex-wrap:wrap;align-content:flex-start;align-items:center;justify-content:flex-start;gap:0;width:fit-content;height:auto;min-width:0;min-height:0;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);margin:0;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);padding:8px;resize:none;overflow:auto;box-sizing:border-box}
+dialog.irc-color-picker[open]>button{flex:0 0 26px;width:26px;height:28px;min-height:28px;min-width:0;margin:0;padding:0}
+/* Every close button shares the same fixed, centered title-bar slot. */
+dialog .dialog-header,.script-view .dialog-header{display:flex;flex-direction:row;align-items:center;gap:10px;flex-shrink:0}
+dialog .dialog-header>h2,dialog .dialog-header>div:first-child{flex:1;min-width:0}
+dialog .dialog-header>button:last-child,.script-view .dialog-header>button:last-child{position:static;display:grid;place-items:center;flex:0 0 26px;align-self:center;margin:0 0 0 auto;padding:0;width:26px;height:26px;min-height:26px;line-height:1;font-size:0}
+dialog .dialog-header>button:last-child:before,.script-view .dialog-header>button:last-child:before{display:block;content:'×';font-size:22px;line-height:1}
+#room-settings-dialog details.moderation-section{padding:6px 10px;margin:0 0 6px;flex-shrink:0}
+#room-settings-dialog .moderation-section>summary{cursor:pointer;font-size:13px;font-weight:600;line-height:22px;margin:0;list-style-position:inside}
+#room-settings-dialog .moderation-section[open]>summary{margin-bottom:5px}
+#room-settings-dialog .mode-grid{gap:4px 14px;align-items:start;grid-auto-rows:min-content}
+#room-settings-dialog .mode-option{margin:0;min-height:22px;line-height:1.2;gap:4px 8px;align-content:start}
+#room-settings-dialog .mode-option input:not([type=checkbox]){margin:0;min-height:25px;height:25px;padding:2px 6px}
+#room-settings-dialog .moderation-actions{margin-top:6px}
+.desktop-compact .mini-brand .brand-title{display:none!important}
+.dreams-fullscreen .desktop-compact .mini-brand .brand-title{display:inline!important;white-space:nowrap;letter-spacing:normal;font-size:12px}
+/* Match the bottom-centered transient Status warning, independently of Windows. */
+.floating-alerts,.floating-alerts[popover]{inset:auto auto 20px 50%;left:50%;right:auto;bottom:20px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 32px));align-items:center}
+.floating-alert{max-width:100%;text-align:center;padding:12px 20px;border-radius:9px;font:14px/1.4 'Segoe UI',sans-serif;box-shadow:0 6px 20px #0006}

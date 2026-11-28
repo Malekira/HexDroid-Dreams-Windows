@@ -118,6 +118,11 @@ function createWindow() {
       relaunchCommand: '"' + process.execPath + '"',
     });
   window.removeMenu();
+  window.webContents.on('before-input-event',(event,input)=>{
+    if(input.key==='F11'&&!input.control&&!input.alt&&!input.meta){event.preventDefault();if(input.type==='keyDown'&&!input.isAutoRepeat)window.setFullScreen(!window.isFullScreen());}
+  });
+  for(const name of ['enter-full-screen','leave-full-screen'])window.on(name,()=>emit(null,'fullscreen',{fullscreen:window.isFullScreen()}));
+  window.webContents.on('did-finish-load',()=>emit(null,'fullscreen',{fullscreen:window.isFullScreen()}));
   require("./services/editor-menu").attachEditorMenu(window,electron.Menu);
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
@@ -134,7 +139,7 @@ function createWindow() {
   if (bounds.maximized) window.maximize();
   let boundsTimer;
   const saveBounds = () => {
-    if (window && !window.isDestroyed() && !window.isMinimized())
+    if (window && !window.isDestroyed() && !window.isMinimized() && !window.isFullScreen())
       try {
         stateStore.save(window.getNormalBounds(), window.isMaximized());
       } catch (e) {
@@ -215,6 +220,8 @@ else {
       });
       register("irc:send", (data) => runtime.send(data));
       register("advanced:action", (name, data) => {
+        if(name==='app.fullscreen.toggle'){window.setFullScreen(!window.isFullScreen());return {ok:true};}
+        if(name==='app.fullscreen')return {fullscreen:window.isFullScreen()};
         if(name==="app.hide"){if(!tray)throw Error("La bandeja del sistema no está disponible.");window.hide();return{ok:true};}
         if (name === "history.window") {
           if (historyWindow && !historyWindow.isDestroyed()) {

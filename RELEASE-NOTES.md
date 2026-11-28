@@ -1,33 +1,24 @@
-# HexDreams IRC 0.40.0-beta.9 · Moderación, logs y juegos
+# HexDreams IRC 0.40.0-beta.10 · Panel compacto y F11
 
-Panel de moderación con el diseño aprobado: un único editor visual de topic,
-botones compactos, Aplicar a la derecha por sección y casillas alineadas.
-Modos de canal según CHANMODES; +r es informativo. No se presentan cambios como
-confirmados hasta recibir respuesta del servidor. Las claves/límites se validan
-antes de enviar el lote.
+El topic reutiliza el selector de colores IRC de Nick completion. Ambas paletas
+usan el mismo componente compacto, horizontal y ajustado a los colores.
 
-Modos de usuario actúa sobre toda la sala: auto-voz para los miembros presentes
-y nuevos, mientras conserves permisos. La voz se pierde al salir por acción del
-servidor; esa fila es informativa. Mis modos guarda Auto-voz y Quitar +o al entrar
-por sala/red. Se elimina la solicitud automática de OP. Los automatismos esperan
-al final del inicio y NAMES; los cambios de voz se espacian y se cancelan al salir.
-Los permisos y servicios siguen dependiendo de la red real.
+Panel de moderación: Topic, Modos de canal, Modos de usuario y Mis modos son
+secciones desplegables. Plegarlas conserva los borradores y las preferencias.
+Modos de canal tiene filas compactas y solo muestra modos editables; los modos
+del servidor siguen protegidos y se omiten del panel. Botones Aplicar por sección.
+Las X de las ventanas flotantes quedan centradas y alineadas a la derecha.
 
-Ventanas flotantes redimensionables. Los paneles mIRC conservan su tamaño al
-actualizar controles. Notify conserva ident/host de MONITOR sin solicitar WHOIS.
-El host puede ser una IP, vhost o dirección oculta; no se inventa una IP real.
-En redes sin MONITOR o con su lista llena se conserva la alternativa ISON, que
-no proporciona host. Avisos flotantes azul/blanco: violeta para Notify y amarillo
-para notificaciones, respetando preferencias de avisos y privacidad.
+F11 entra y sale de pantalla completa nativa. En modo normal la barra de menús
+solo muestra el logo: HexDreams IRC permanece en la barra de título de Windows.
+En pantalla completa el nombre aparece junto al logo de la barra de menús.
 
-Visor de logs con filtros Red, Sala, PV y Sistema y fondo azul. Los servicios
-aparecen bajo Sistema. Búsqueda por selección/red sin mover ni eliminar TXT.
+Los avisos flotantes de menciones, NOTICE y Notify aparecen centrados abajo,
+con el formato compacto del aviso de Status, fondo azul y letras blancas.
+Borde amarillo para menciones/NOTICE y violeta para Notify. Desaparecen solos,
+no quitan el foco y son independientes de las notificaciones de Windows.
 
-Nuevo menú Juegos. Ta-Te-Ti integrado, sin importar un addon: Fácil (aleatorio),
-Intermedio (gana o bloquea), Difícil (estrategia óptima). Revancha conserva nivel.
-Juego local sin conexión y entre dos usuarios por IRC, compatible con Anti-PV v87.
-Los scripts .hex admiten @menu Juegos y el addon antiguo sigue siendo compatible.
-
-Validación de motor, interfaz, cliente Electron con IRC local, dos jugadores y
-regresiones de Anti-PV/paneles. La compilación de Windows comprueba también el
-portable empaquetado. No se probó una cuenta de moderación real de Chatzona.
+Se mantienen Ta-Te-Ti, sus tres niveles, los paneles compatibles, Anti-PV y el
+visor de logs de beta.9. Validación: motor, interfaz y cliente Electron. F11 nativo
+se comprueba en Windows porque Linux headless no tiene gestor de ventanas.
+La compilación vuelve a comprobar el portable Windows antes de publicarlo.

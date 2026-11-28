@@ -67,6 +67,19 @@ async function run() {
     const rendererErrors = []; page.on('pageerror', e => rendererErrors.push(e.message));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
     await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a HexDreams IRC');
+    // Native fullscreen requires a window manager; verify the actual Windows executable.
+    if(process.platform==='win32'){
+    console.log('Prueba Electron: F11 nativo y marca solo en pantalla completa');
+    const beforeFullscreen=await app.evaluate(({BrowserWindow})=>{const {width,height}=BrowserWindow.getAllWindows()[0].getBounds();return {width,height};});
+    await expect(page.locator('.brand-title')).toBeHidden();
+    await page.keyboard.press('F11');
+    await expect.poll(()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isFullScreen())).toBe(true);
+    await expect(page.locator('.brand-title')).toBeVisible();
+    await page.keyboard.press('F11');
+    await expect.poll(()=>app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isFullScreen())).toBe(false);
+    await expect(page.locator('.brand-title')).toBeHidden();
+
+    }
     await page.keyboard.press('Control+n');
     await page.locator('#profile-name').fill('Servidor de prueba'); await page.locator('#profile-host').fill('127.0.0.1');await expect(page.locator('#profile-host')).toHaveValue('127.0.0.1');
     await page.locator('#profile-port').fill(String(server.address().port)); await page.locator('#profile-tls').uncheck();
