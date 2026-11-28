@@ -102,7 +102,7 @@ class Runtime {
     });
     this.roomSettings=new (require('./room-settings').RoomSettings)({client:id=>this.sessions.get(id),settings:()=>this.getConfig().settings,save:settings=>{const config=structuredClone(this.getConfig());config.settings=settings;this.saveConfig(config);this.emit(null,'preferences',{settings,patch:{roomModeration:settings.roomModeration}});},emit:(...args)=>this.emit(...args)});
     this.games=new (require('../games/tictactoe').TicTacToe)({
-      client:id=>this.sessions.get(id),enabled:()=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.tictactoe(?:\s|$)/.test(s.source)),
+      client:id=>this.sessions.get(id),enabled:()=>[{id:'builtin-tictactoe',name:'Ta-Te-Ti'},...this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.tictactoe(?:\s|$)/.test(s.source))],
       send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),
       protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'tictactoe',data)
     });
@@ -295,11 +295,11 @@ class Runtime {
       if(s.notifications!==false&&s.notifyPresence!==false&&s.notifyNickChanges!==false&&!(s.mutedUsers?.[id]||[]).some(n=>[data.nick,data.old,data.newNick].some(name=>require('../irc').fold(n)===require('../irc').fold(name)))){
         const text=data.old+' → '+data.newNick;
         if(s.notifyPresenceSound!==false)this.electron.shell.beep();
-        this.emit(id,'presence-alert',{text:'Notify · '+(this.getConfig().profiles?.find(p=>p.id===id)?.name||id)+' · '+text,nick:data.nick,old:data.old,newNick:data.newNick});
+        this.emit(id,'presence-alert',{text:'Notify · '+(this.getConfig().profiles?.find(p=>p.id===id)?.name||id)+' · '+text,nick:data.nick,ident:data.ident,host:data.host,old:data.old,newNick:data.newNick});
         if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const notification=new this.electron.Notification({title:'Notify · Cambio de nick',body:text,silent:true});notification.show();}
       }
     }
-    if(type==='presence'&&!data.privateOnly&&!data.initial&&!data.renamed&&!data.duplicate){const s=this.getConfig().settings;if(s.notifications!==false&&s.notifyPresence!==false&&(data.online||s.notifyPresenceOffline!==false)&&!(s.mutedUsers?.[id]||[]).some(n=>require('../irc').fold(n)===require('../irc').fold(data.nick))){if(s.notifyPresenceSound!==false)this.electron.shell.beep();const text=data.nick+(data.online?' se conectó':' se desconectó');this.emit(id,'presence-alert',{text:'Notify · '+(this.getConfig().profiles?.find(p=>p.id===id)?.name||id)+' · '+text,nick:data.nick,online:data.online});if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(this.getConfig().profiles?.find(p=>p.id===id)?.name||''),body:text,silent:true});n.show();}}}
+    if(type==='presence'&&!data.privateOnly&&!data.initial&&!data.renamed&&!data.duplicate){const s=this.getConfig().settings;if(s.notifications!==false&&s.notifyPresence!==false&&(data.online||s.notifyPresenceOffline!==false)&&!(s.mutedUsers?.[id]||[]).some(n=>require('../irc').fold(n)===require('../irc').fold(data.nick))){if(s.notifyPresenceSound!==false)this.electron.shell.beep();const text=data.nick+(data.online?' se conectó':' se desconectó');this.emit(id,'presence-alert',{text:'Notify · '+(this.getConfig().profiles?.find(p=>p.id===id)?.name||id)+' · '+text,nick:data.nick,ident:data.ident,host:data.host,online:data.online});if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(this.getConfig().profiles?.find(p=>p.id===id)?.name||''),body:text,silent:true});n.show();}}}
     if (type === "message") {
       if (
         !data.own &&
@@ -423,6 +423,7 @@ class Runtime {
     if(sound)this.electron.shell.beep();
     if(mention||privateMessage)this.emit(id,'attention',{target:data.target,mention,flash:settings.flashOnMention});
     if(!privateMessage&&!mention&&!data.notice)return;
+    this.emit(id,'notification-popup',{nick:data.nick,target:data.notificationTarget||data.target,text:settings.notificationPreview?plain.slice(0,200):'Nuevo mensaje'});
     this.badge++;
     this.electron.app.setBadgeCount(this.badge);
     if (process.platform === "win32")
@@ -466,6 +467,7 @@ class Runtime {
   }
   scriptCommands(){return [...new Map([...this.mirc.completions(),...this.scripts.completions()].map(c=>[c.name.toLowerCase(),c])).values()];}
   async send({ id, target, text }) {
+    const game=/^\/tateti(?: +([^\s]+))? *$/i.exec(text);if(game)return this.games.open('builtin-tictactoe',id,game[1]||'');
     if(String(target).startsWith('*addon-'))throw Error('Ventana local de solo lectura.');
     if(target==='*notify*'||target==='*notices*')throw new Error('Esta es una ventana local de solo lectura.');
     if(target==='*consultas*'&&!text.startsWith('/'))throw new Error('Usa /whois nick o /who nick en la conversación de consultas.');
@@ -577,7 +579,7 @@ class Runtime {
     return material;
   }
   async scriptAction(action, fields) {
-    if(action.type==='game.tictactoe')return this.games.open(fields.script,fields.network,action.args?.[0]||'');
+    if(action.type==='game.tictactoe')return this.games.open('builtin-tictactoe',fields.network,action.args?.[0]||'');
     const id = fields.network,
       target = fields.buffer;
     if (["send.direct","conversation.open","conversation.close","tree.add","tree.remove"].includes(action.type)) return this.scriptConversations.action(action,fields);
@@ -684,7 +686,8 @@ class Runtime {
       client = this.sessions.get(id),
       target = data.target;
     switch (name) {
-      case 'game.tictactoe.solo':return this.games.solo(data.owner,id);
+      case 'game.tictactoe.open':return this.games.open('builtin-tictactoe',id);
+      case 'game.tictactoe.solo':return this.games.solo(data.owner,id,data.level);
       case 'game.tictactoe.invite':return this.games.invite(data.owner,id,data.nick);
       case 'game.tictactoe.accept':return this.games.accept(data.owner,data.game);
       case 'game.tictactoe.move':return this.games.move(data.owner,data.game,data.cell);
@@ -695,9 +698,9 @@ class Runtime {
       case "theme.import": {const file=await this.pick({filters:[{name:'Tema HexDreams',extensions:['json']}]});if(!file)return {cancelled:true};if(fs.statSync(file).size>262144)throw Error('El tema supera 256 KB.');return {theme:require('../theme-files').parseTheme(fs.readFileSync(file,'utf8'))};}
       case "theme.export": {const text=require('../theme-files').serializeTheme(data.name||'Mi tema',data.settings||this.getConfig().settings);const file=await this.destination({defaultPath:'HexDreams-tema.json',filters:[{name:'Tema HexDreams',extensions:['json']}]});if(file)fs.writeFileSync(file,text,'utf8');return {ok:!!file};}
 
-      case 'logs.text.list':this.textLogs.configure(this.getConfig().settings);this.textLogs.prune();return this.textLogs.describe(this.getConfig().profiles);
+      case 'logs.text.list':this.textLogs.configure(this.getConfig().settings);this.textLogs.prune();return this.textLogs.describe(this.getConfig().profiles,this.getConfig().settings);
       case 'logs.text.read':return this.textLogs.read(data.id,data.offset);
-      case 'logs.text.search':return this.textLogs.search(data.text,data.id);
+      case 'logs.text.search':return this.textLogs.search(data.text,data.id,Array.isArray(data.ids)?data.ids:undefined);
       case 'logs.text.folder':{const directory=await this.pick({properties:['openDirectory','createDirectory']});if(!directory)return{cancelled:true};this.textLogs.directory=directory;fs.writeFileSync(path.join(this.directory,'text-log-folder.json'),JSON.stringify({directory}));return{directory};}
       case 'logs.text.status':return{directory:this.textLogs.directory,enabled:this.getConfig().settings.textLogsEnabled!==false};
       case 'logs.text.open':{const error=await this.electron.shell.openPath(this.textLogs.open());if(error)throw new Error(error);return{ok:true};}
@@ -721,6 +724,7 @@ class Runtime {
       case 'room.settings.get':return this.roomSettings.get(id,data.channel);
       case 'room.settings.query':return this.roomSettings.query(id,data.channel);
       case 'room.settings.topic':return this.roomSettings.topic(id,data.channel,data.text);
+      case 'room.settings.applyModes':return this.roomSettings.applyModes(id,data.channel,data.values);
       case 'room.settings.modes':return this.roomSettings.modes(id,data.channel,data.text);
       case 'room.settings.preferences':return this.roomSettings.preferences(id,data.channel,data.preferences);
       case 'bans.list':require('./moderation').request(client,data.channel,data.mode||'b',data.service||'ChanServ');return{ok:true,canRemove:require('./moderation').canModerate(client,data.channel)};

@@ -132,7 +132,7 @@
     const online = [...people.values()];
     const signature = JSON.stringify([
       id,
-      online.map((p) => [p.network,p.networkName,p.host,p.list,p.nick, p.currentNick]),
+      online.map((p) => [p.network,p.networkName,p.host,p.userHost,p.ident,p.list,p.nick, p.currentNick]),
     ]);
     if (signature === notifyView) return;
     notifyView = signature;
@@ -146,6 +146,7 @@
         person.nick !== nick
           ? "Seguimiento de " + person.nick + " → " + nick
           : nick;
+      if(person.userHost)b.title+=' · '+(person.ident?person.ident+'@':'')+person.userHost;
       b.setAttribute("aria-label", "Notify " + nick + " en línea");
       b.append(el("span", "online-dot", "●"), el("span", "", nick+" · "+person.networkName));
       b.onclick = () => window.openDreamsUser?.(id, nick);

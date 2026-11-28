@@ -452,7 +452,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     const viewerPromise=app.waitForEvent('window');
     await page.evaluate(()=>window.dreams.advanced('history.window'));
     const viewer=await viewerPromise;await viewer.waitForLoadState();
-    await expect(viewer.locator('#tree button').first()).toBeVisible();await expect(viewer.locator('#tree>details>summary').first()).toHaveText('Servidor de prueba');
+    await expect(viewer.getByRole('combobox',{name:'Red del historial',exact:true})).toBeVisible();await expect(viewer.locator('#network')).toContainText('Servidor de prueba');await expect(viewer.locator('select')).toHaveCount(4);
     await viewer.getByRole('textbox',{name:'Buscar palabra',exact:true}).fill('Historial TXT privado');
     await viewer.getByRole('button',{name:'Buscar',exact:true}).click();
     await expect(viewer.locator('#results')).toContainText('Historial TXT privado 🦆');
@@ -553,12 +553,12 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
     for(const socket of sockets)socket.write(':local 353 Dreamer = #dreams :@Dreamer!u@local @Alice!ident@host\r\n');
     await page.getByRole('button',{name:'Configuración de sala',exact:true}).click();
-    const roomPanel=page.locator('#room-settings-dialog');await expect(roomPanel).toContainText('Modos confirmados: +nt');
+    const roomPanel=page.locator('#room-settings-dialog');await expect(roomPanel.getByRole('checkbox',{name:'Solo mensajes de miembros',exact:true})).toBeChecked();
     await roomPanel.getByRole('textbox',{name:'Topic de la sala',exact:true}).evaluate(n=>{n.value='\x02\x0313,01Topic 🌸\x02\x0f';n.dispatchEvent(new Event('input'));});
-    await expect(roomPanel.locator('.room-topic-preview')).toHaveText('Topic 🌸');await roomPanel.getByRole('button',{name:'Enviar topic',exact:true}).click();
+    await expect(roomPanel.locator('.room-topic-editor')).toHaveText('Topic 🌸');await roomPanel.getByRole('button',{name:'Aplicar topic',exact:true}).click();
     await expect.poll(()=>received.includes('TOPIC #dreams :\x02\x0313,01Topic 🌸\x0f')).toBe(true);await expect(page.locator('#conversation-subtitle')).toHaveText('Topic 🌸');
-    await roomPanel.getByRole('checkbox',{name:'Solicitar +o automáticamente al entrar',exact:true}).check();await roomPanel.getByRole('button',{name:'Guardar automatismos',exact:true}).click();await expect(roomPanel).toContainText('Automatismos guardados');
-    expect(await page.evaluate(async()=>{const r=await window.dreams.advanced('room.settings.get',{network:active.id,channel:'#dreams'});return r.preferences.autoOp;})).toBe(true);
+    await roomPanel.getByRole('checkbox',{name:'Auto-voz',exact:true}).check();await roomPanel.getByRole('button',{name:'Aplicar mis modos',exact:true}).click();await expect(roomPanel).toContainText('Preferencias guardadas');
+    expect(await page.evaluate(async()=>{const r=await window.dreams.advanced('room.settings.get',{network:active.id,channel:'#dreams'});return r.preferences.autoVoice;})).toBe(true);
     await roomPanel.getByRole('button',{name:'Cerrar',exact:true}).click();
     await page.evaluate(()=>window.openDreamsBans(config.profiles[0].id,'#dreams'));
     await expect(page.locator('#bans-dialog .ban-row')).toContainText('Oper!ident@staff.host');

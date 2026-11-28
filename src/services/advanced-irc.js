@@ -678,6 +678,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           if (name === "-MONITOR") this.presence.setMonitor(false);
           if (name === "REALNAMELEN" && /^\d+$/.test(value))
             this.realNameLimit = Number(value);
+          if(name==='CHANMODES'&&value.split(',').length===4)this.channelModeGroups=value.split(',');
           if (name === "WHOX") this.whox = true;
           if(name==='-TOPICLEN')delete this.topicLength;
           if(name==='TOPICLEN'&&/^\d+$/.test(value)&&Number(value)>0&&Number(value)<=65535)this.topicLength=Number(value);

@@ -1,102 +1,17 @@
-"use strict";
-const $ = (id) => document.getElementById(id);
-const descriptions=new Map();
-let selected = null,
-  next = 0,
-  request = 0;
-async function call(name, data = {}) {
-  const r = await window.historyApi.call(name, data);
-  if (r?.error) throw Error(r.error);
-  return r;
-}
-function fail(e) {
-  $("feedback").textContent = e.message;
-}
-function label(id) {
-  if(descriptions.has(id))return descriptions.get(id);
-  const categories={salas:'Salas',privados:'Privados',status:'Status de red','whois-who':'WHOIS / WHO'};if(categories[id])return categories[id];
-  return id.replace(/--[a-f0-9]{16}(?=\.txt|\/|$)/g, "").replace(/\.txt$/, "");
-}
-async function open(id, append = false, offset = 0) {
-  const token = ++request;
-  try {
-    const r = await call("logs.text.read", {
-      id,
-      offset: append ? next : offset,
-    });
-    if (token !== request) return;
-    selected = id;
-    next = r.next;
-    $("title").textContent = label(id);
-    if (append) $("content").append(document.createTextNode(r.text));
-    else $("content").textContent = r.text;
-    $("more").hidden = next >= r.size;
-    $("feedback").textContent = `${next} / ${r.size} bytes`;
-    for (const b of $("tree").querySelectorAll("button"))
-      b.setAttribute("aria-current", String(b.dataset.id === id));
-  } catch (e) {
-    fail(e);
-  }
-}
-async function refresh() {
-  try {
-    const rows = await call("logs.text.list");
-    descriptions.clear();for(const item of rows){const parts=item.id.split('/');descriptions.set(item.id,(item.networkLabel||'Red anterior')+' / '+label(parts[1])+' / '+label(parts.at(-1)));}
-    $("tree").replaceChildren();
-    const groups = new Map();
-    for (const item of rows) {
-      const parts = item.id.split("/");
-      let parent = $("tree"),
-        key = "";
-      for (const part of parts.slice(0, -1)) {
-        key += "/" + part;
-        if (!groups.has(key)) {
-          const details = document.createElement("details"),
-            summary = document.createElement("summary");
-          details.open = true;
-          summary.textContent =
-            parent === $("tree")
-              ? item.networkLabel || "Red anterior"
-              : label(part);
-          details.append(summary);
-          parent.append(details);
-          groups.set(key, details);
-        }
-        parent = groups.get(key);
-      }
-      const b = document.createElement("button");
-      b.textContent = label(parts.at(-1));
-      b.dataset.id = item.id;
-      b.onclick = () => open(item.id);
-      parent.append(b);
-    }
-    $("feedback").textContent = rows.length + " archivos";
-  } catch (e) {
-    fail(e);
-  }
-}
-$("refresh").onclick = refresh;
-$("more").onclick = () => open(selected, true);
-$("search").onsubmit = async (e) => {
-  e.preventDefault();
-  try {
-    if (!$("all").checked && !selected)
-      throw Error("Selecciona un archivo o busca en todos los logs.");
-    $("feedback").textContent = "Buscando…";
-    const rows = await call("logs.text.search", {
-      text: $("word").value,
-      id: $("all").checked ? undefined : selected,
-    });
-    $("results").replaceChildren();
-    for (const row of rows) {
-      const b = document.createElement("button");
-      b.textContent = label(row.id) + " · línea " + row.line + "\n" + row.text;
-      b.onclick = () => open(row.id, false, row.offset || 0);
-      $("results").append(b);
-    }
-    $("feedback").textContent = rows.length + " resultados (máximo 1000)";
-  } catch (e) {
-    fail(e);
-  }
-};
-refresh();
+'use strict';
+const $=id=>document.getElementById(id);let files=[],selected=null,next=0,request=0,category=null;
+const name=id=>files.find(f=>f.id===id)?.target||id.split('/').at(-1).replace(/--[a-f0-9]{16}\.txt$/,'');const categoryOf=f=>f.category||f.id.split('/')[1];
+async function call(action,data={}){const r=await window.historyApi.call(action,data);if(r?.error)throw Error(r.error);return r;}
+function fail(e){$('feedback').textContent=e.message;}
+function scoped(){return files.filter(f=>!$('network').value||f.id.split('/')[0]===$('network').value).filter(f=>!category||(category==='system'?!['salas','privados'].includes(categoryOf(f)):categoryOf(f)===(category==='room'?'salas':'privados')));}
+function fill(select,rows,first){const old=select.value;select.replaceChildren();const option=document.createElement('option');option.value='';option.textContent=first;select.append(option);for(const [value,label]of rows){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}if(rows.some(r=>r[0]===old))select.value=old;}
+function populate(){const rows=files.filter(f=>!$('network').value||f.id.split('/')[0]===$('network').value);for(const [key,kind]of [['room','salas'],['private','privados'],['system',null]])fill($(key),rows.filter(f=>kind?categoryOf(f)===kind:!['salas','privados'].includes(categoryOf(f))).map(f=>[f.id,(categoryOf(f)==='status'?'Status':categoryOf(f)==='whois-who'?'WHOIS / WHO':name(f.id))+( !$('network').value?' · '+f.networkLabel:'')]),key==='room'?'Todas':'Todos');}
+let lastDate='';
+function paint(text,append=false){if(!append){$('content').replaceChildren();lastDate='';}const fragment=document.createDocumentFragment();for(let line of text.split(/(?<=\n)/)){if(/^\ufeff?HexDreams IRC|^(?:Red|Sala|Privado|Status de red|WHOIS\/WHO):/.test(line))continue;const stamp=/^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})[+-]\d{2}:\d{2}\] /.exec(line);if(stamp){if(lastDate!==stamp[1]){lastDate=stamp[1];const day=document.createElement('div');day.className='log-date';day.textContent=stamp[1];fragment.append(day);}line='['+stamp[2]+'] '+line.slice(stamp[0].length);}const match=/^(\[[^\]\n]+\] )(?:\{([^}\n]+)\}|<([^>\n]+)>)(.*)$/s.exec(line);if(match){fragment.append(document.createTextNode(match[1]));const nick=document.createElement('span'),name=match[2]||match[3];let hash=0;for(const c of name)hash=(hash*31+c.charCodeAt(0))>>>0;nick.className='log-nick shade-'+(hash%4);nick.textContent='{'+name+'}';fragment.append(nick,document.createTextNode(match[4]));}else fragment.append(document.createTextNode(line));}$('content').append(fragment);}
+async function open(id,append=false,offset=0){const token=++request;try{const r=await call('logs.text.read',{id,offset:append?next:offset});if(token!==request)return;selected=id;next=r.next;const f=files.find(f=>f.id===id);$('title').textContent=(f?.networkLabel||'Red anterior')+' · '+name(id);paint(r.text,append);$('more').hidden=next>=r.size;$('feedback').textContent=$('title').textContent+' · '+next+' / '+r.size+' bytes';}catch(e){if(token===request)fail(e);}}
+function clear(){request++;selected=null;next=0;$('content').replaceChildren();$('results').replaceChildren();$('more').hidden=true;$('title').textContent='Seleccioná un historial';$('feedback').textContent=scoped().length+' archivos';}
+async function refresh(){try{files=await call('logs.text.list');fill($('network'),[...new Map(files.map(f=>[f.id.split('/')[0],f.networkLabel||'Red anterior'])).entries()],'Todas');populate();if(selected&&files.some(f=>f.id===selected))await open(selected);else clear();}catch(e){fail(e);}}
+$('network').onchange=()=>{category=null;for(const key of ['room','private','system'])$(key).value='';populate();clear();};
+for(const key of ['room','private','system'])$(key).onchange=()=>{category=key;for(const other of ['room','private','system'])if(other!==key)$(other).value='';if($(key).value){$('results').replaceChildren();open($(key).value);}else clear();};
+$('refresh').onclick=refresh;$('more').onclick=()=>open(selected,true);
+$('search').onsubmit=async e=>{e.preventDefault();const token=++request;try{$('feedback').textContent='Buscando…';const rows=await call('logs.text.search',{text:$('word').value,...(selected?{id:selected}:{ids:scoped().map(f=>f.id)})});if(token!==request)return;$('results').replaceChildren();for(const row of rows){const b=document.createElement('button');b.textContent=name(row.id)+' · línea '+row.line+'\n'+row.text;b.onclick=()=>open(row.id,false,row.offset||0);$('results').append(b);}$('feedback').textContent=rows.length+' resultados (máximo 1000)';}catch(e){if(token===request)fail(e);}};refresh();

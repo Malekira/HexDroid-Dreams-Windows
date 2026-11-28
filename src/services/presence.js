@@ -34,7 +34,7 @@ class Presence {
     this.client = client;
     this.names = normalizeNotify(names);
     this.privateNames=[];
-    this.states = new Map();
+    this.states = new Map();this.identities=new Map();
     this.aliases = new Map();
     this.pending = [];
     this.monitor = false;
@@ -64,6 +64,7 @@ class Presence {
       if (!tracked.has(key)) this.aliases.delete(key);
     for (const key of this.states.keys())
       if (!tracked.has(key)) this.states.delete(key);
+    const currentTracked=new Set(this.trackedNames().map(n=>fold(this.aliases.get(fold(n))||n)));for(const key of this.identities.keys())if(!currentTracked.has(key))this.identities.delete(key);
     if (!this.client.ready || this.suspended) return;
     if (this.monitor) {
       this.client.sendRaw("MONITOR C");
@@ -114,6 +115,8 @@ class Presence {
     }
   }
   update(nick, online, options = {}) {
+    const keyNick=fold(nick);if(options.mask){const match=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(options.mask);if(match){const identity={ident:match[1],host:match[2],source:options.source||'MONITOR'};this.identities.set(keyNick,identity);if(this.client.userStates){const old=this.client.userStates.get(keyNick)||{};this.client.userStates.set(keyNick,{...old,...identity});this.client.emit('user-state',{nick,...identity});}}}
+    const identity=this.identities.get(keyNick)||{};
     const names = this.trackedNames().filter(
       (n) => fold(this.aliases.get(fold(n)) || n) === fold(nick),
     );
@@ -126,7 +129,7 @@ class Presence {
       this.states.set(key, online);
       const currentNick = this.aliases.get(key) || name;
       this.client.emit("presence", {
-        nick: name,
+        nick: name,...identity,
         online,
         initial:initial&&!(options.observed&&this.privateNames.some(n=>fold(n)===key)),
         privateOnly:!this.names.some(n=>fold(n)===key),privateWatch:this.privateNames.some(n=>fold(n)===key),
@@ -146,9 +149,10 @@ class Presence {
     let routine=["730","731","732","733"].includes(m.command);
     const p = m.params,
       c = this.client;
-    if (m.command === "JOIN") this.update(m.nick, true,{observed:true});
+    if (m.command === "JOIN") this.update(m.nick, true,{observed:true,mask:m.prefix,source:'JOIN'});
     if (m.command === "QUIT") this.update(m.nick, false,{observed:true});
     if (m.command === "NICK" && m.nick !== p[0]) {
+      const identity=this.identities.get(fold(m.nick));if(identity){this.identities.delete(fold(m.nick));this.identities.set(fold(p[0]),identity);}
       const matches = this.trackedNames().filter(
         (n) => fold(this.aliases.get(fold(n)) || n) === fold(m.nick),
       );
@@ -161,7 +165,7 @@ class Presence {
         this.client.emit("presence-nick", {
           nick: matches[0],
           watched: matches,privateOnly:matches.every(name=>!this.names.some(n=>fold(n)===fold(name))),
-          old: m.nick,
+          ...(identity||{}),old: m.nick,
           newNick: p[0],
           online: true,
         });
@@ -189,7 +193,7 @@ class Presence {
     if(m.command==='303'&&!this.pending.length&&this.needsPrivatePoll){this.needsPrivatePoll=false;this.poll();}
     if (m.command === "730" || m.command === "731")
       for (const mask of (p.at(-1) || "").split(","))
-        this.update(mask.split("!")[0], m.command === "730");
+        this.update(mask.split("!")[0], m.command === "730",{mask});
     if (m.command === "734") {
       this.client.sendRaw("MONITOR C");
       this.monitor = false;
@@ -202,7 +206,7 @@ class Presence {
   }
   snapshot() {
     return this.names.map((nick) => ({
-      nick,
+      nick,...(this.identities.get(fold(this.aliases.get(fold(nick))||nick))||{}),
       ...(this.aliases.has(fold(nick))
         ? { currentNick: this.aliases.get(fold(nick)) }
         : {}),
@@ -212,7 +216,7 @@ class Presence {
   stop() {
     clearInterval(this.timer);
     this.pending = [];
-    this.states.clear();this.lastRecoveryAt=0;this.privateNames=[];this.needsPrivatePoll=false;
+    this.states.clear();this.identities.clear();this.lastRecoveryAt=0;this.privateNames=[];this.needsPrivatePoll=false;
     this.aliases.clear();
   }
 }

@@ -151,9 +151,12 @@ class IrcClient extends EventEmitter {
       }
       this.emit('nick', { old: nick, nick: next, own, targets, ...identity });
     } else if (c === 'MODE' && this.members.has(fold(p[0]))) {
-      // Refresh NAMES after privilege changes instead of guessing multi-mode arguments.
-      this.sendRaw(`NAMES ${p[0]}`);
-      this.sendRaw(`MODE ${p[0]}`);
+      // Prefix-only changes are authoritative server events. Applying them locally
+      // avoids a full NAMES roundtrip per voiced user in room-wide automation.
+      const flags=p[1]||'',members=this.members.get(fold(p[0])),changes=[];let adding=true,argument=2,valid=!!flags;
+      for(const mode of flags){if(mode==='+'){adding=true;continue;}if(mode==='-'){adding=false;continue;}const index=this.prefixModes.indexOf(mode),nick=p[argument++];if(index<0||!nick||!members.has(fold(nick))){valid=false;break;}changes.push({nick,prefix:this.prefixes[index],adding});}
+      if(valid&&changes.length&&argument===p.length){for(const change of changes){const key=fold(change.nick),old=members.get(key),bare=this.bareNick(old);let prefix=old.slice(0,old.length-bare.length);prefix=prefix.split(change.prefix).join('');if(change.adding)prefix+=change.prefix;members.set(key,[...this.prefixes].filter(c=>prefix.includes(c)).join('')+bare);}this.userList(p[0]);}
+      else{this.sendRaw(`NAMES ${p[0]}`);this.sendRaw(`MODE ${p[0]}`);}
     } else if (c === '324') {
       this.emit('modes', { target:p[1], text:p.slice(2).join(' ') });
     } else if (c === 'TOPIC' || c === '332' || c === '331') {

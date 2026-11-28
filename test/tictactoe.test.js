@@ -47,7 +47,7 @@ test('addon command becomes a UI/send protected action and Runtime consumes game
  const fs=require('node:fs'),{HexVM}=require('../src/scripts/interpreter'),{Runtime}=require('../src/services/runtime'),vm=new HexVM();vm.install([{id:'addon',permissions:['ui','send'],source:fs.readFileSync('extras/TaTeTi_HexDreams_v1.hex','utf8')}]);
  const actions=vm.alias('tateti',{network:'net'},['Bob']).actions;assert.equal(actions[0].type,'game.tictactoe');assert.equal(actions[0].args[0],'Bob');
  let received=false;await Runtime.prototype.receive.call({closed:false,games:{receive:()=>{received=true;return true;}}},'net','ctcp',{command:'HDTTT'});assert.equal(received,true);
- let opened;Runtime.prototype.scriptAction.call({games:{open:(...args)=>{opened=args;}}},actions[0],{script:'addon',network:'net'});assert.deepEqual(opened,['addon','net','Bob']);
+ let opened;Runtime.prototype.scriptAction.call({games:{open:(...args)=>{opened=args;}}},actions[0],{script:'addon',network:'net'});assert.deepEqual(opened,['builtin-tictactoe','net','Bob']);
 });
 test('disabling a finished game updates the window, and shutdown notifies the active opponent',()=>{
  const p=pair(),id=p.start();p.a.end('addon',id);p.drain();p.disable();p.a.prune();assert.equal(p.events.at(-1)[1].enabled,false);
@@ -70,4 +70,8 @@ test('IRC marks historical game envelopes so the game cannot replay old invitati
 test('two peers agree on a draw, and object or array identifiers are rejected',()=>{
  const p=pair(),id=p.start();for(const [client,cell]of [[p.a,0],[p.b,1],[p.a,2],[p.b,4],[p.a,3],[p.b,5],[p.a,7],[p.b,6],[p.a,8]]){p.advance(800);client.move('addon',id,cell);p.drain();}assert.equal(p.a.games.get(id).status,'draw');assert.equal(p.b.games.get(id).status,'draw');
  assert.equal(decode(encode({v:1,t:'invite',id:['a'.repeat(32)]})),null);
+});
+test('difficulty levels differ: easy explores, medium wins or blocks, hard stays optimal and rematches retain the level',()=>{
+ const board=['X','X',null,'O',null,null,null,null,null],copy=board.slice();assert.equal(computerMove(board,'O','easy',()=>0.99),8);assert.equal(computerMove(board,'O','medium',()=>0.99),2);assert.equal(board[computerMove(board,'O','hard')],null);assert.deepEqual(board,copy);assert.equal(computerMove(['O','O',null,'X','X',null,null,null,null],'O','medium'),2);assert.throws(()=>computerMove(board,'O','bad'),/Nivel/);
+ const p=pair(),g=p.a.solo('addon','net','easy');assert.equal(g.level,'easy');p.a.end('addon',g.id);assert.equal(p.a.rematch('addon',g.id).level,'easy');assert.equal(p.q.length,0);
 });

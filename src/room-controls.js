@@ -128,12 +128,13 @@
     currentNicks = new Map(),
     nickHistory = new Map();
   window.dreamsNotifyNames = id => NotifyPolicy.names(config,profile(id)||{});
+  const identities=new Map();
   window.getDreamsNotifyRows = list => NotifyPolicy.entries(config).filter(r=>list==='all'||r.list===list||r.list==='all').flatMap(row=>{
     const observers=config.profiles.filter(p=>NotifyPolicy.applies(config,row,p)&&network(p.id).state==='connected');
     const online=observers.filter(p=>(states.get(p.id)||{})[fold(row.nick)]===true);
     const byServer=new Map();for(const p of online){const key=p.host.toLowerCase().replace(/\.$/,'');if(!byServer.has(key)||p.id===active?.id)byServer.set(key,p);}
     const matches=online.length?[...byServer.values()]:[observers[0]||profile(row.list)||profile(active?.id)||config.profiles[0]];
-    return matches.filter(Boolean).map(p=>({...row,network:p.id,networkName:p.name,host:p.host,currentNick:(currentNicks.get(p.id)||{})[fold(row.nick)]||row.nick,online:online.length?true:observers.length&&observers.every(p=>(states.get(p.id)||{})[fold(row.nick)]===false)?false:null}));
+    return matches.filter(Boolean).map(p=>({...row,...(identities.get(p.id+'\0'+fold(row.nick))||{}),network:p.id,networkName:p.name,host:p.host,currentNick:(currentNicks.get(p.id)||{})[fold(row.nick)]||row.nick,online:online.length?true:observers.length&&observers.every(p=>(states.get(p.id)||{})[fold(row.nick)]===false)?false:null}));
   });
   window.getDreamsNotify = id => window.getDreamsNotifyRows('all').filter(r=>NotifyPolicy.applies(config,r,profile(id)||{}));
   async function saveEntries(rows){if(rows.length>2000)throw Error('Notify admite hasta 2000 entradas.');const previous=config.settings.notifyEntries;config.settings.notifyEntries=NotifyPolicy.sanitize(rows);try{await persist();}catch(e){config.settings.notifyEntries=previous;throw e;}if(api.advanced&&config.profiles[0])await call('presence.sync',{network:config.profiles[0].id});renderList();}
@@ -161,7 +162,7 @@
     for(const person of people){
       const {nick,online}=person,target=person.currentNick;
       const row=el('div','notify-row');
-      const status=(online===true?'En línea':online===false?'Desconectado':'Sin confirmar')+' · '+(profile(person.list)?.name||'Todas')+(online?' · '+person.networkName+' ('+person.host+')':'');
+      const status=(online===true?'En línea':online===false?'Desconectado':'Sin confirmar')+' · '+(profile(person.list)?.name||'Todas')+(online?' · '+person.networkName+' ('+person.host+')'+(person.userHost?' · '+(person.ident?person.ident+'@':'')+person.userHost:' · Host no facilitado'):'');
       const name = el(
           "button",
           "notify-profile-name",
@@ -268,6 +269,7 @@
       for(const observer of config.profiles){
       const id = observer.id,
         rows = await call("presence.status", { network: id });
+      for(const row of rows)if(row.host)identities.set(id+'\0'+fold(row.nick),{userHost:row.host,ident:row.ident});
       currentNicks.set(
         id,
         Object.fromEntries(
@@ -306,6 +308,7 @@
         window.renderDreamsNotify?.();
         if (dialog.open) renderList();
       }
+      if(event.type==='presence'&&event.host)identities.set(event.id+'\0'+fold(event.nick),{userHost:event.host,ident:event.ident});
       if (event.type === "presence") {
         const names = currentNicks.get(event.id) || {};
         names[fold(event.nick)] = event.online
@@ -318,7 +321,7 @@
         window.renderDreamsNotify?.();
         if (dialog.open) renderList();
       }
-      if (event.type === "presence-alert") notify(event.text);
+      if(event.type==='presence-alert'){const address=event.host?' · '+(event.ident?event.ident+'@':'')+event.host:'';if(window.showDreamsPopup)window.showDreamsPopup(event.text+address,'notify',()=>window.openDreamsUser?.(event.id,event.newNick||event.nick));else notify(event.text+address);}
       if (event.type === "status" && event.state === "disconnected") {
         currentNicks.delete(event.id);
         states.delete(event.id);

@@ -13,7 +13,7 @@ function validateSettings(input, allowThemes=true) {
   s.roomModeration=Object.create(null);
   if(input.roomModeration&&typeof input.roomModeration==='object'&&!Array.isArray(input.roomModeration))for(const [id,rooms]of Object.entries(input.roomModeration).slice(0,100)){
     if(!/^[a-z\d_-]{1,80}$/i.test(id)||!rooms||typeof rooms!=='object'||Array.isArray(rooms))continue;
-    const safe=Object.create(null);for(const [room,p]of Object.entries(rooms).slice(0,500))if(/^[#&+!][^\s,:\0\r\n]{1,199}$/.test(room)&&p&&typeof p==='object'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,31}(?:@[a-zA-Z0-9.-]+)?$/.test(p.service||''))safe[require('./irc').fold(room)]={autoOp:p.autoOp===true,autoVoice:p.autoVoice===true,service:p.service};
+    const safe=Object.create(null);for(const [room,p]of Object.entries(rooms).slice(0,500))if(/^[#&+!][^\s,:\0\r\n]{1,199}$/.test(room)&&p&&typeof p==='object'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,31}(?:@[a-zA-Z0-9.-]+)?$/.test(p.service||''))safe[require('./irc').fold(room)]={autoVoice:p.autoVoice===true,deopOnJoin:p.deopOnJoin===true,allVoice:p.allVoice===true,service:p.service};
     s.roomModeration[id]=safe;
   }
   for(const key of ['noticeColor','noticeBackground'])if(/^#[a-f\d]{6}$/i.test(input[key]||''))s[key]=input[key];

@@ -32,7 +32,8 @@ on *:DIALOG:controls:sclick:9:{ echo -s cancelled }
  const panel=page.locator('.mirc-dialog'),combo=panel.locator('[data-mirc-id="3"] input');
  const before=await panel.boundingBox(),head=await panel.locator('header').boundingBox();await page.mouse.move(head.x+80,head.y+12);await page.mouse.down();await page.mouse.move(head.x+130,head.y+82,{steps:6});await page.mouse.up();const after=await panel.boundingBox();expect(after.y).toBeGreaterThan(before.y+40);
  await combo.focus();await expect(combo).toBeFocused();await expect(panel.locator('[data-mirc-id="3"] select option')).toHaveCount(2);
- await panel.locator('[data-mirc-id="7"] input').check();await expect(panel.locator('[data-mirc-id="4"]')).toHaveValue('1');expect((await panel.boundingBox()).y).toBeCloseTo(after.y,0);
+ await expect(panel).toHaveCSS('resize','both');await panel.evaluate(n=>{n.style.width='620px';n.style.height='470px';});
+ await panel.locator('[data-mirc-id="7"] input').check();await expect(panel).toHaveCSS('width','620px');await expect(panel).toHaveCSS('height','470px');await expect(panel.locator('[data-mirc-id="4"]')).toHaveValue('1');expect((await panel.boundingBox()).y).toBeCloseTo(after.y,0);
  await panel.getByRole('tab',{name:'Lista',exact:true}).focus();await page.keyboard.press('ArrowRight');await expect(combo).toBeHidden();await expect(panel.locator('[data-mirc-id="5"]')).toBeVisible();await expect(panel.locator('[data-mirc-id="5"]')).toHaveAttribute('readonly','');
  await panel.getByRole('tab',{name:'Lista',exact:true}).click();await expect(combo).toBeVisible();
  await panel.locator('[data-mirc-id="4"]').fill('Texto final');await panel.locator('[data-mirc-id="4"]').press('Enter');

@@ -40,7 +40,7 @@
    });
   }
   item.definition=definition;item.title.textContent=definition.title;
-  item.root.style.width=Math.min(innerWidth-24,definition.width+32)+'px';item.root.style.height=Math.min(innerHeight-24,definition.height+110)+'px';
+  if(opening||item.root.style.width===item.defaultWidth)item.root.style.width=item.defaultWidth=Math.min(innerWidth-24,definition.width+32)+'px';if(opening||item.root.style.height===item.defaultHeight)item.root.style.height=item.defaultHeight=Math.min(innerHeight-24,definition.height+110)+'px';
   item.content.style.width=definition.width+'px';item.content.style.height=definition.height+'px';
   const old=new Map(item.controls);item.controls.clear();
   for(const c of definition.controls){

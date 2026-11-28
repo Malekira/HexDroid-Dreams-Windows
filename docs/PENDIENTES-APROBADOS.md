@@ -1,5 +1,8 @@
 # Cambios autorizados · 27 de noviembre de 2026
 
+Actualización: el panel y los automatismos se sustituyen por el diseño aprobado
+para beta.9, documentado en [CAMBIOS-APROBADOS-BETA9.md](CAMBIOS-APROBADOS-BETA9.md).
+
 La orden posterior «implementa» autoriza los cuatro bloques anotados y el editor
 de topics de la última captura. Las anotaciones originales se conservan debajo
 como referencia del alcance; sus indicaciones de esperar quedaron supersedidas.

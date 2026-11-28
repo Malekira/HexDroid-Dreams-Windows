@@ -100,9 +100,10 @@ class TextLogs {
     if (!item) throw new Error("Archivo de historial no disponible.");
     return path.join(this.directory, ...item.id.split("/"));
   }
-  describe(profiles=[]){
-    const names=new Map(profiles.map(p=>['red-'+filename(p.id,false),p.name||p.host]));
-    return this.files().map(item=>{const folder=item.id.split('/')[0];if(!names.has(folder)){let name='Red anterior';try{name=/^Red: ([^\r\n]+)/m.exec(this.read(item.id).text)?.[1]||name;}catch{}names.set(folder,name);}return{...item,networkLabel:names.get(folder)};});
+  describe(profiles=[],settings={}){
+    const lookup=new Map(profiles.map(p=>['red-'+filename(p.id,false),p]));
+    return this.files().map(item=>{const folder=item.id.split('/')[0],profile=lookup.get(folder);let header='';const fd=fs.openSync(path.join(this.directory,...item.id.split('/')),'r');try{const data=Buffer.alloc(4096);header=data.subarray(0,fs.readSync(fd,data,0,data.length,0)).toString('utf8');}finally{fs.closeSync(fd);}const target=/^(?:Sala|Privado|Status de red|WHOIS\/WHO): ([^\r\n]+)/m.exec(header)?.[1]||'',physical=item.id.split('/')[1];const system=physical==='status'||physical==='whois-who'||target.startsWith('*')||require('../service-targets').isService(target)||settings.conversationSections?.[profile?.id]?.[fold(target)]==='system'||target===profile?.host||!!profile?.host&&profile.host.split('.').length>=3&&target.endsWith('.'+profile.host.split('.').slice(-2).join('.'));
+    return {...item,networkLabel:profile?.name||/^Red: ([^\r\n]+)/m.exec(header)?.[1]||'Red anterior',target,category:system?'system':physical};});
   }
   read(id, offset = 0) {
     const file = this.resolve(id),
@@ -125,14 +126,14 @@ class TextLogs {
       fs.closeSync(fd);
     }
   }
-  search(word, id) {
+  search(word, id, ids) {
     word = String(word || "")
       .trim()
       .toLocaleLowerCase();
     if (!word) return [];
     if (word.length > 200) throw new Error("Búsqueda demasiado larga.");
-    const rows = [];
-    for (const item of this.files().filter((f) => !id || f.id === id)) {
+    const rows = [],allowed=ids?new Set(ids):null;
+    for (const item of this.files().filter((f) => (!id || f.id === id)&&(!allowed||allowed.has(f.id)))) {
       const file = this.resolve(item.id),
         fd = fs.openSync(file, "r"),
         decoder = new (require("node:string_decoder").StringDecoder)("utf8");
