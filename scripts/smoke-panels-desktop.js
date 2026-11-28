@@ -22,14 +22,7 @@ async function run(){
   app=await electron.launch({args,env:{...process.env,XDG_CONFIG_HOME:root,XDG_CACHE_HOME:path.join(root,'cache')},timeout:20000,...(process.env.DREAMS_BINARY?{executablePath:process.env.DREAMS_BINARY}:{})});
   app.process().on('exit',(code,signal)=>console.log('Electron exit',code,signal));
   const page=await app.firstWindow(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.waitForFunction(()=>window.dreamsUIReady===true);
-  await app.evaluate(({Notification,shell})=>{Notification.isSupported=()=>false;shell.beep=()=>{};});
-  await page.keyboard.press('Control+n');
-  await page.locator('#profile-name').fill('Prueba mSL');await page.locator('#profile-host').fill('127.0.0.1');
-  await page.locator('#profile-port').fill(String(server.address().port));await page.locator('#profile-tls').uncheck();
-  await page.locator('#profile-nick').fill('Tester');await page.locator('#profile-channels').fill('#prueba');
-  await page.getByRole('button',{name:'Guardar y conectar',exact:true}).click();
-  await expect(page.locator('#message-input')).toBeEnabled();
+  const fixture=require('./local-irc-fixture');await fixture.prepare(app,page);await fixture.connect(page,{nick:'Tester',port:server.address().port,channels:'#prueba',name:'Prueba mSL'});
   await expect(page.getByRole('button',{name:'@Tester',exact:true})).toBeVisible();
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},source);
   const imported=await page.evaluate(()=>window.dreams.advanced('script.mirc.import'));expect(imported.error).toBeUndefined();
