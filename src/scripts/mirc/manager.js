@@ -136,7 +136,10 @@ class MircManager {
   if(result.files){const file=this.dataFile(id).replace(/ini\.json$/,'files.json'),data=JSON.stringify(result.files);if(Buffer.byteLength(data)>1048576)throw Error('Archivos del addon demasiado grandes.');fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+'.tmp',data,{mode:0o600});fs.renameSync(file+'.tmp',file);}
   try{await this.host(result.actions,fields,valid);for(const row of result.ignores||[]){const key=id+'\0'+row.network+'\0'+row.mask.toLowerCase();if(row.remove)this.ignores.delete(key);else{if(this.ignores.size>=1000)throw Error('Demasiados ignores del addon.');this.ignores.set(key,{...row,owner:id,until:row.seconds?Date.now()+row.seconds*1000:0});}}for(const timer of result.timers||[])this.schedule(id,timer);
    for(const module of result.modules||[]){const name=path.win32.basename(module.path.replace(/\//g,'\\')).toLowerCase(),target=this.scripts.find(s=>s.name.toLowerCase()===name);if(!target)throw Error('Dependencia no importada: '+module.path);target.enabled=module.verb!=='unload';if(!target.enabled){this.clearTimers(target.id);this.clearIgnores(target.id);this.initialized.delete(target.id);this.ui({removeScript:target.id});}this.save();await this.sync();}
-  }finally{if(valid()&&((result.dialogs||[]).length||(result.closed||[]).length))this.ui({script:id,network:fields.network,dialogs:result.dialogs||[],closed:result.closed||[]});}
+  }finally{if(valid()){
+   if((result.dialogs||[]).length||(result.closed||[]).length)this.ui({script:id,network:fields.network,dialogs:result.dialogs||[],closed:result.closed||[]});
+   const script=this.scripts.find(s=>s.id===id&&s.enabled);if(script&&/^\s*;\s*@hexdreams-network-button\s/mi.test(script.source)){const rows=await this.request({type:'menu-labels',script:id,fields:this.context(fields)});if(valid())this.ui({script:id,toolbar:rows.filter(m=>m.scopes.includes('networkbar'))});}
+  }}
  }
  dialog(id,name,interaction,control,values,fields){return this.transaction(async()=>{
   if(!this.scripts.some(s=>s.id===id&&s.enabled))throw Error('Addon desactivado.');

@@ -39,7 +39,7 @@
   });
   api.advanced?.('script.tree.list').then(rows=>{if(Array.isArray(rows)){entries=rows;drawEntries();}}).catch(()=>{});
   function strip(){const bar=document.querySelector('.network-strip');if(!bar)return;const notifyButton=$('notify-button');if(notifyButton?.closest('.network-strip')){notifyTitle.querySelector('strong')?.replaceWith(notifyButton);}bar.querySelector('.theme-picker')?.remove();
-    const nodes=[document.querySelector('.network-picker'),$('connection-button'),$('topic-toggle'),$('join-button'),$('server-button'),document.querySelector('.settings-top'),$('notification-bell')].filter(Boolean);nodes.forEach((node,index)=>{if(bar.children[index]!==node)bar.insertBefore(node,bar.children[index]||null);});
+    const nodes=[document.querySelector('.network-picker'),...bar.querySelectorAll('.mirc-network-button'),$('connection-button'),$('topic-toggle'),$('join-button'),$('server-button'),document.querySelector('.settings-top'),$('notification-bell')].filter(Boolean);nodes.forEach((node,index)=>{if(bar.children[index]!==node)bar.insertBefore(node,bar.children[index]||null);});
     const connection=$('connection-button');if(connection){connection.textContent='⏻';connection.title=(active&&network(active.id).state)==='connected'?'Desconectar':'Conectar';connection.setAttribute('aria-label',connection.title);}
     if($('server-button')){$('server-button').textContent='▣';$('server-button').setAttribute('aria-label','Status');$('server-button').title='Status';}
   }

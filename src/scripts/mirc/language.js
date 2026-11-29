@@ -96,6 +96,8 @@ function compile(source){
   if(start<0||end<=start)throw Error('Alias sin bloque completo.');
   aliases.set(name,{name,local:/^\s*alias\s+-l\s/i.test(d.body),body:instructions(d.body.slice(start+1,end))});
  }
+ const buttons=[...source.matchAll(/^\s*;\s*@hexdreams-network-button\s+(.+)$/gmi)];if(buttons.length>8)throw Error('Demasiados botones de addon.');
+ for(const match of buttons){const rows=require('./menus').parseMenu({name:'menubar',body:'{\n'+match[1]+'\n}'});for(const row of rows)aliases.menus.push({...row,key:String(aliases.menus.length),scopes:['networkbar']});}
  if(!aliases.size&&!aliases.handlers.length&&!aliases.menus.length)throw Error('El archivo no contiene alias ni eventos ejecutables.');
  function check(nodes){for(const n of nodes){
   if(n.type==='label')continue;if(n.type==='dynamic')continue;
