@@ -56,7 +56,7 @@ class SessionManager extends EventEmitter {
       "problem",
       "capabilities",
       "user-state",
-      "ctcp",
+      "ctcp", "invitation",
       "reaction",
       "redact",
       "typing",

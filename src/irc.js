@@ -111,6 +111,7 @@ class IrcClient extends EventEmitter {
         if (match) { this.prefixModes = match[1]; this.prefixes = match[2]; }
       }
     }
+    if(c==='INVITE'){if(fold(p[0])===fold(this.nick)&&/^[#&+!][^\s,:\0]{1,199}$/.test(p[1]||''))this.emit('invitation',{nick,channel:p[1],...identity,time:m.tags.time||new Date().toISOString()});return;}
     if (c === 'PRIVMSG' || c === 'NOTICE') {
       let text = p[1] || '', action = false;
       if (text.startsWith('\x01ACTION ') && text.endsWith('\x01')) { text = text.slice(8, -1); action = true; }

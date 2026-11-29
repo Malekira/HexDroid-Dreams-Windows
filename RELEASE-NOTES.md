@@ -14,4 +14,6 @@ Las fotos e iniciales del chat quedan fuera de la selección de texto y no se pu
 
 Salas y el menú contextual de una sala incluyen Info de sala y Agregar a favoritas. Funcionan sin permisos de moderador, usan los datos recibidos en la sesión y conservan los favoritos por red sin duplicados.
 
+Las invitaciones IRC a salas aparecen en la campanita como invitaciones/menciones. Sus avisos flotantes, notificaciones de Windows y copia en el PV del remitente se pueden elegir por separado en Notificaciones. No entran automáticamente en la sala ni conceden aceptación al remitente en Control PV.
+
 Portable Windows x64. Extraer todo el ZIP y abrir HexDreamsIRC.exe. No necesita instalación.

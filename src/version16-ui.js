@@ -188,7 +188,10 @@
       field('popupPrivates','Avisos flotantes de privados','checkbox',s.popupPrivates===true);
       field('popupMentions','Avisos flotantes de menciones');
       field('popupNotices','Avisos flotantes de Notice');
+      field('popupInvites','Avisos flotantes de invitaciones a salas');
+      field('invitePrivate','Mostrar invitaciones en el PV del remitente');
       host.append(el('h4','','Notificaciones de Windows'));
+      field('notifyInvites','Notificar invitaciones a salas');
 
       field(
         "notifyPrivates",
@@ -283,7 +286,7 @@
             .map((x) => x.trim())
             .filter(Boolean);
         if (key === "notifications") {
-          values.notifications = values.notifyPrivates || values.notifyMentions;
+          values.notifications = values.notifyPrivates || values.notifyMentions || values.notifyInvites;
 
         }
         if (key === "notice") {

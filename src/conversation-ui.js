@@ -167,7 +167,7 @@
         head = el(
           "strong",
           "",
-          (entry.kind === "connection" ? "Conexión" : entry.kind === "notice" ? "NOTICE" : "Mención") + " · " + entry.nick,
+          (entry.kind === "invite" ? "Invitación" : entry.kind === "connection" ? "Conexión" : entry.kind === "notice" ? "NOTICE" : "Mención") + " · " + entry.nick,
         );
       const time = el(
         "time",

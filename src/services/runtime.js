@@ -243,6 +243,7 @@ class Runtime {
   async receive(id, type, data) {
     if(this.closed)return;
     if(type==='presence-notification'){if(!['presence','presence-nick'].includes(data.eventType))return;type=data.eventType;}
+    if(type==='invitation'){Runtime.prototype.invitation.call(this,id,data);return;}
     this.roomSettings?.observe(id,type,data);
     if(type==='ctcp'&&(this.games?.receive(id,data)||this.mines?.receive(id,data)))return;
     if(type==='status'&&data.state==='disconnected'){this.games?.disconnect(id);this.mines?.disconnect(id);}
@@ -409,6 +410,13 @@ class Runtime {
     }
     this.emit(id, type, data);
   }
+  invitation(id,data){
+    if(data.historical||(this.getConfig().settings.ignoredUsers?.[id]||[]).some(n=>require('../irc').fold(n)===require('../irc').fold(data.nick||'')))return;
+    const text=data.nick+' te invitó a '+data.channel+'.',settings=this.getConfig().settings,privateCopy=settings.invitePrivate!==false;
+    this.emit(id,'server',{target:'*',text,code:'INVITE',time:data.time});
+    if(privateCopy){const message={target:data.nick,nick:data.nick,text,time:data.time,event:true,eventType:'invite',activity:true,invitation:true,channel:data.channel};this.writeTextLog?.(id,message);if(settings.historyEnabled&&this.history)guardHistoryWrite(this,id,()=>this.history.append(id,message));this.emit(id,'message',message);}
+    Runtime.prototype.notify.call(this,id,{nick:data.nick,target:data.channel,notificationTarget:privateCopy?data.nick:'*',text,invitation:true,time:data.time});
+  }
   notify(id, data) {
     const settings = this.getConfig().settings,
       w = this.getWindow();
@@ -417,20 +425,21 @@ class Runtime {
     const focused=!!w?.isFocused(),viewing=focused&&this.activeConversation?.id===id&&require('../irc').fold(this.activeConversation.target)===require('../irc').fold(data.target);
     if((settings.mutedUsers?.[id]||[]).some(n=>require('../irc').fold(n)===require('../irc').fold(data.nick||'')))return;
     const self=this.sessions.get(id)?.nick||'',plain=require('../formatting').plain(data.text||''),fold=require('../irc').fold;
-    const mentioned=!!self&&fold(plain).split(/[^\p{L}\p{N}_{}|~\-]+/u).includes(fold(self))||(settings.highlightWords||[]).some(word=>fold(plain).includes(fold(word)));
+    const mentioned=data.invitation===true||!!self&&fold(plain).split(/[^\p{L}\p{N}_{}|~\-]+/u).includes(fold(self))||(settings.highlightWords||[]).some(word=>fold(plain).includes(fold(word)));
     const botNotice=require('./alert-policy').botNotice(settings,data,this.sessions.get(id));
     if((mentioned||data.notice)&&!botNotice&&!data.own&&!data.historical){
-      const entry={key:require('node:crypto').randomUUID(),network:id,target:data.notificationTarget||data.target,nick:data.nick||'Servidor',text:plain.slice(0,10000),kind:data.notice?'notice':'mention',time:data.time||new Date().toISOString(),read:false};
+      const entry={key:require('node:crypto').randomUUID(),network:id,target:data.notificationTarget||data.target,nick:data.nick||'Servidor',text:plain.slice(0,10000),kind:data.invitation?'invite':data.notice?'notice':'mention',time:data.time||new Date().toISOString(),read:false};
       this.notificationLog||=[];this.notificationLog.push(entry);if(this.notificationLog.length>500)this.notificationLog.shift();this.emit(id,'notification-entry',{entry});
     }
-    const popupKind=data.notice?'notice':!/^[#&+!]/.test(data.target)?'private':mentioned?'mention':null;
-    if(popupKind&&!botNotice&&!data.own&&!data.historical&&require('./alert-policy').popup(settings,popupKind)&&!(focused&&settings.notifyWhileFocused===false)&&!(viewing&&settings.notifyInCurrentRoom===false)&&!record?.conversations?.some(c=>fold(c.name)===fold(data.target)&&c.muted))this.emit(id,'notification-popup',{kind:popupKind,nick:data.nick,target:data.notificationTarget||data.target,text:settings.notificationPreview?plain.slice(0,200):'Nuevo mensaje'});
+    const popupKind=data.invitation?'invite':data.notice?'notice':!/^[#&+!]/.test(data.target)?'private':mentioned?'mention':null;
+    if(popupKind&&!botNotice&&!data.own&&!data.historical&&require('./alert-policy').popup(settings,popupKind)&&!(focused&&settings.notifyWhileFocused===false)&&!(viewing&&settings.notifyInCurrentRoom===false)&&!record?.conversations?.some(c=>fold(c.name)===fold(data.target)&&c.muted))this.emit(id,'notification-popup',{kind:popupKind,nick:data.nick,target:data.notificationTarget||data.target,text:settings.notificationPreview?plain.slice(0,200):data.invitation?'Invitación a una sala':'Nuevo mensaje'});
+    if(data.invitation&&settings.notifyInvites===false)return;
     if(!(data.notice?settings.noticePopup!==false:settings.notifications)||focused&&settings.notifyWhileFocused===false||viewing&&settings.notifyInCurrentRoom===false||record?.conversations?.some(c=>require('../irc').fold(c.name)===require('../irc').fold(data.target)&&c.muted))return;
-    const nick=this.sessions.get(id)?.nick||'',words=require('../irc').fold(require('../formatting').plain(data.text)).split(/[^\p{L}\p{N}_{}|~\-]+/u),privateMessage=!/^[#&+!]/.test(data.target),mention=!!nick&&words.includes(require('../irc').fold(nick))||(settings.highlightWords||[]).some(word=>data.text.toLowerCase().includes(word.toLowerCase()));
-    if(!data.notice&&(privateMessage?settings.notifyPrivates===false:mention&&settings.notifyMentions===false))return;
+    const nick=this.sessions.get(id)?.nick||'',words=require('../irc').fold(require('../formatting').plain(data.text)).split(/[^\p{L}\p{N}_{}|~\-]+/u),privateMessage=!/^[#&+!]/.test(data.target),mention=data.invitation===true||!!nick&&words.includes(require('../irc').fold(nick))||(settings.highlightWords||[]).some(word=>data.text.toLowerCase().includes(word.toLowerCase()));
+    if(!data.invitation&&!data.notice&&(privateMessage?settings.notifyPrivates===false:mention&&settings.notifyMentions===false))return;
     const sound=mention?settings.mentionSound!==false:privateMessage?settings.privateSound!==false:settings.channelSound===true;
     if(sound)this.electron.shell.beep();
-    if(mention||privateMessage)this.emit(id,'attention',{target:data.target,mention,flash:settings.flashOnMention});
+    if(mention||privateMessage)this.emit(id,'attention',{target:data.invitation?(data.notificationTarget||'*'):data.target,mention,flash:settings.flashOnMention});
     if(!privateMessage&&!mention&&!data.notice)return;
     this.badge++;
     this.electron.app.setBadgeCount(this.badge);
@@ -446,7 +455,7 @@ class Runtime {
         title: `${data.nick} · ${data.target}`,
         body: settings.notificationPreview
           ? data.text.slice(0, 200)
-          : "Nuevo mensaje",
+          : data.invitation ? "Invitación a una sala" : "Nuevo mensaje",
         silent: true,
       });
       n.on("click", () => {
