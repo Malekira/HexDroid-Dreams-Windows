@@ -26,7 +26,7 @@ window.DreamsDesktop = {
         const button = document.createElement('button'); button.setAttribute('role','menuitem'); button.textContent = item.label; button.disabled = item.disabled === true;if(item.color&&/^#[a-f\d]{6}$/i.test(item.color)){const swatch=document.createElement('span');swatch.className='color-swatch';swatch.style.backgroundColor=item.color;swatch.setAttribute('aria-hidden','true');button.prepend(swatch);}
         button.onclick = () => { this.close(); Promise.resolve().then(item.action).catch(this.onError); }; this.node.append(button);
       }
-      if(window.DreamsAddonMenus)window.DreamsAddonMenus.render(this.node,items.filter(i=>i?.path?.length>1),{className:'context-addon',run:i=>i.action(),close:()=>this.close()});
+      if(window.DreamsAddonMenus)window.DreamsAddonMenus.render(this.node,items.filter(i=>i?.path?.length>1),{className:'context-addon',role:'menuitem',run:i=>i.action(),close:()=>this.close()});
       this.node.hidden = false;
       const trigger = this.trigger?.getBoundingClientRect?.();
       const x = event.clientX || trigger?.left || 0, y = event.clientY || trigger?.bottom || 0;

@@ -55,10 +55,10 @@ async function run(){
   await expect(page.locator('#message-input')).toBeDisabled();
   await expect(page.locator('#messages')).toContainText('Victima');
   await page.getByText('Scripts',{exact:true}).first().click();
-  await expect(page.getByRole('button',{name:'spy › Comands',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'spy › Comands',exact:true}).click();
+  await page.locator('#scripts-menu .addon-menu-branch>summary').filter({hasText:/^spy$/}).hover();await expect(page.getByRole('button',{name:'Comands',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Comands',exact:true}).click();
   await page.getByRole('button',{name:'Sala #prueba',exact:true}).click({button:'right'});
-  await expect(page.getByRole('menuitem',{name:'spy › Comands',exact:true})).toBeVisible();
+  await page.locator('#context-menu .addon-menu-branch>summary').filter({hasText:/^spy$/}).hover();await expect(page.getByRole('menuitem',{name:'Comands',exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
   await page.evaluate(()=>window.dreams.send({id:active.id,target:'#prueba',text:'/delBans'}));
   await expect.poll(()=>received.some(line=>line.startsWith('MODE #prueba -bbbbbb *!*@blocked.host'))).toBe(true);
