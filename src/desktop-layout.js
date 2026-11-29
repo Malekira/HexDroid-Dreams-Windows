@@ -148,7 +148,7 @@
           : nick;
       if(person.userHost)b.title+=' · '+(person.ident?person.ident+'@':'')+person.userHost;
       b.setAttribute("aria-label", "Notify " + nick + " en línea");
-      b.append(el("span", "online-dot", "●"), el("span", "", nick+" · "+person.networkName));
+      const identity=el('span','notify-visible-identity');identity.append(el('span','',nick+' · '+person.networkName));if(person.userHost)identity.append(el('small','notify-visible-host',(person.ident?person.ident+'@':'')+person.userHost));b.append(el('span','online-dot','●'),identity);
       b.onclick = () => window.openDreamsUser?.(id, nick);
       b.oncontextmenu = (e) =>
         contextMenu.show(e, person.nick, [

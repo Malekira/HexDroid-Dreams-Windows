@@ -293,10 +293,16 @@
   if (api.advanced)
     api.onEvent((event) => {
       if(event.privateOnly&&(event.type==="presence"||event.type==="presence-nick"))return;
+      if(event.type==='user-state'&&event.host){
+        const p=profile(event.id);let changed=false;
+        if(p)for(const row of NotifyPolicy.entries(config).filter(r=>NotifyPolicy.applies(config,r,p))){const current=(currentNicks.get(event.id)||{})[fold(row.nick)]||row.nick;if(fold(current)!==fold(event.nick))continue;const key=event.id+'\0'+fold(row.nick),old=identities.get(key);if(old?.userHost===event.host&&old?.ident===(event.ident||old?.ident||''))continue;identities.set(key,{userHost:event.host,ident:event.ident||old?.ident||''});changed=true;}
+        if(changed){window.renderDreamsNotify?.();if(dialog.open)renderList();}
+      }
       if (event.type === "presence-nick") {
         const names = currentNicks.get(event.id) || {},
           state = states.get(event.id) || {};
         for (const watched of event.watched || [event.nick]) {
+          if(event.host)identities.set(event.id+'\0'+fold(watched),{userHost:event.host,ident:event.ident});
           names[fold(watched)] = event.newNick;
           state[fold(watched)] = true;
         }

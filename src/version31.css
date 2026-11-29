@@ -18,3 +18,5 @@ dialog .dialog-header>button:last-child:before,.script-view .dialog-header>butto
 /* Match the bottom-centered transient Status warning, independently of Windows. */
 .floating-alerts,.floating-alerts[popover]{inset:auto auto 37px 50%;left:50%;right:auto;bottom:37px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 32px));align-items:center}
 .floating-alert{max-width:100%;text-align:center;padding:12px 18px;border-radius:8px;font:12px/1.5 'Segoe UI',sans-serif;box-shadow:0 8px 30px #0006}
+
+.notify-online-row .notify-visible-identity{display:flex;flex-direction:column;min-width:0;overflow:hidden}.notify-visible-identity>span,.notify-visible-identity>.notify-visible-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.notify-visible-host{color:var(--muted);font-size:10px;line-height:1.3}

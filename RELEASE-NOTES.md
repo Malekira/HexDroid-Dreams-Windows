@@ -1,11 +1,9 @@
-# HexDreams IRC 0.40.0-beta.13 · Buscaminas individual
+# HexDreams IRC 0.40.0-beta.14 · Host visible en Notify
 
-Buscaminas ahora permite Jugar solo sin conexión, sin rival y sin enviar mensajes IRC. Conserva los tres niveles: Fácil 9×9/10 minas, Intermedio 16×16/40 y Difícil 30×16/99.
+Notify muestra ident@host bajo el nick en la lista lateral. El registro de entradas, salidas y cambios de nick y las notificaciones de Windows incluyen también el host facilitado por el servidor. Los avisos flotantes conservan esa información.
 
-En modo individual se muestra solo tu tablero. Ganás al despejar todas las casillas seguras; perdés al pisar una mina. Jugar otra vez genera un tablero nuevo del mismo nivel. Conserva primer clic seguro, banderas, teclado, apertura de vecinos y ventana movible/redimensionable. Las desconexiones y cambios de nick no interrumpen una partida individual.
+La lista actualiza el host aunque el nick ya figurase en línea, y sigue los cambios de nick y CHGHOST. Se usan datos recibidos por MONITOR y eventos IRC, sin agregar consultas WHOIS. No se confunde el host del usuario con el servidor de la red. Si el servidor no facilita host, no se inventa ni se intenta revelar una IP oculta.
 
-Abrir el addon ya importado y pulsar Jugar solo; no hace falta volver a importarlo. El ZIP también incluye Extras/Buscaminas_Competencia_v1.hex para quienes todavía no lo tengan. El menú del addon actualizado se llama Buscaminas.
-
-El modo competencia con el tablero rival en vivo permanece disponible. Se mantienen los avisos del sistema configurables y la corrección de WHO/WHOX de beta.12.
+Se mantienen Buscaminas individual y competencia, Ta-Te-Ti y los avisos del sistema configurables.
 
 Portable Windows: extraer el ZIP y ejecutar HexDreamsIRC.exe. No necesita instalación.

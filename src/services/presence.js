@@ -150,9 +150,10 @@ class Presence {
     const p = m.params,
       c = this.client;
     if (m.command === "JOIN") this.update(m.nick, true,{observed:true,mask:m.prefix,source:'JOIN'});
-    if (m.command === "QUIT") this.update(m.nick, false,{observed:true});
+    if (m.command === "QUIT") this.update(m.nick, false,{observed:true,mask:m.prefix,source:'QUIT'});
     if (m.command === "NICK" && m.nick !== p[0]) {
-      const identity=this.identities.get(fold(m.nick));if(identity){this.identities.delete(fold(m.nick));this.identities.set(fold(p[0]),identity);}
+      const mask=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(m.prefix||'');
+      const identity=mask?{ident:mask[1],host:mask[2],source:'NICK'}:this.identities.get(fold(m.nick));if(identity){this.identities.delete(fold(m.nick));this.identities.set(fold(p[0]),identity);}
       const matches = this.trackedNames().filter(
         (n) => fold(this.aliases.get(fold(n)) || n) === fold(m.nick),
       );
@@ -172,6 +173,10 @@ class Presence {
       if (matches.length && this.monitor && this.client.ready)
         this.configure(this.names);
       this.update(p[0], true, { renamed: matches.length > 0 });
+    }
+    if(m.command==='CHGHOST'&&p[0]&&p[1]&&this.trackedNames().some(n=>fold(this.aliases.get(fold(n))||n)===fold(m.nick))){
+      const identity={ident:p[0],host:p[1],source:'CHGHOST'};this.identities.set(fold(m.nick),identity);
+      if(this.client.userStates){this.client.userStates.set(fold(m.nick),{...(this.client.userStates.get(fold(m.nick))||{}),...identity});this.client.emit('user-state',{nick:m.nick,...identity});}
     }
     if (m.command === "303") {
       const request = this.pending.shift();
