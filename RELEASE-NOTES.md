@@ -1,11 +1,11 @@
-# HexDreams IRC 0.40.0-beta.11 · Buscaminas competitivo
+# HexDreams IRC 0.40.0-beta.12 · Avisos del sistema y Status
 
-Nuevo addon Buscaminas con niveles Fácil, Intermedio y Difícil. Cada participante tiene su propio tablero y ve en vivo las casillas abiertas y banderas del rival, sin revelar minas cubiertas. Gana quien termina primero o sobrevive cuando el rival pisa una mina.
+Configuración → Notificaciones incluye Avisos del sistema, con controles independientes para privados, menciones, NOTICE y entradas/salidas/cambios de nick de Notify. Los privados no producen avisos flotantes por defecto. Las notificaciones de Windows mantienen sus controles y se pueden usar aunque los avisos flotantes estén desactivados, o viceversa.
 
-Incluye invitaciones, aceptación, cuenta atrás, primer clic seguro, banderas, apertura de vecinos, revancha y cancelación sin victorias falsas por desconexión. Ventana movible y redimensionable, controles por teclado y botón Banderas. El protocolo privado se fragmenta y espacia para respetar los límites IRC; funciona con Anti-PV v87 activo.
+Los NOTICE de servicios, bots identificados por el servidor y nicks de bots configurados no agregan entradas a la campanita ni generan avisos flotantes. Los mensajes permanecen en su conversación y en la ventana de NOTICE si está habilitada. Los bots sin marca se pueden agregar por nick en Configuración → Notificaciones. Esta exclusión se puede desactivar.
 
-Ambos jugadores necesitan esta versión y el addon activo. Está incluido en Extras/Buscaminas_Competencia_v1.hex, junto con BUSCAMINAS-LEEME.md. Importarlo desde Scripts y abrir Juegos → Buscaminas · Competencia.
+Las respuestas WHO/WHOX solicitadas automáticamente al entrar a una sala ya no llenan Status ni sus logs. Continúan actualizando los datos de usuarios. Los WHO manuales y WHOIS conservan sus resultados completos; se distingue una petición manual aunque coincida con la actualización automática de la misma sala.
 
-Las opciones de Avisos del sistema y el filtrado de respuestas automáticas WHO/WHOX quedan para la siguiente actualización, ya autorizada.
+Incluye el Buscaminas competitivo publicado en beta.11: tres niveles, tableros independientes y progreso rival en vivo. Ambos jugadores deben importar Extras/Buscaminas_Competencia_v1.hex y usar beta.11 o posterior. Ta-Te-Ti y compatibilidad mIRC se mantienen.
 
-Portable para Windows: extraer el ZIP y ejecutar HexDreamsIRC.exe. No necesita instalación.
+Portable Windows: extraer el ZIP y ejecutar HexDreamsIRC.exe. No necesita instalación.

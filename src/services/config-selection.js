@@ -15,6 +15,7 @@ const groups = {
     "nickPalette",
   ],
   notifications: [
+    "systemAlerts","popupPrivates","popupMentions","popupNotices","popupNotifyOnline","popupNotifyOffline","popupNotifyNick","ignoreBotNotices","noticeBotNicks",
     "noticeWindow","notifyPrivateLog","notifyEntries","sharedNotify","sharedNotifyNicks","notifyFilter",
     "autoAwayEnabled",
     "autoAwayMinutes",

@@ -321,7 +321,7 @@
         window.renderDreamsNotify?.();
         if (dialog.open) renderList();
       }
-      if(event.type==='presence-alert'){const address=event.host?' · '+(event.ident?event.ident+'@':'')+event.host:'';if(window.showDreamsPopup)window.showDreamsPopup(event.text+address,'notify',()=>window.openDreamsUser?.(event.id,event.newNick||event.nick));else notify(event.text+address);}
+      if(event.type==='presence-alert'&&config.settings.systemAlerts!==false&&(event.newNick?config.settings.popupNotifyNick!==false:event.online===false?config.settings.popupNotifyOffline!==false:config.settings.popupNotifyOnline!==false)){const address=event.host?' · '+(event.ident?event.ident+'@':'')+event.host:'';if(window.showDreamsPopup)window.showDreamsPopup(event.text+address,'notify',()=>window.openDreamsUser?.(event.id,event.newNick||event.nick));else notify(event.text+address);}
       if (event.type === "status" && event.state === "disconnected") {
         currentNicks.delete(event.id);
         states.delete(event.id);

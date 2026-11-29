@@ -175,6 +175,20 @@
       preview();
     }
     if (key === "notifications") {
+      host.append(el('h4','','Avisos del sistema'));
+      host.append(el('p','muted','Avisos flotantes dentro de HexDreams, independientes de las notificaciones de Windows.'));
+      field('systemAlerts','Activar avisos del sistema');
+      field('popupPrivates','Avisos flotantes de privados','checkbox',s.popupPrivates===true);
+      field('popupMentions','Avisos flotantes de menciones');
+      field('popupNotices','Avisos flotantes de NOTICE');
+      field('popupNotifyOnline','Notify: entradas');
+      field('popupNotifyOffline','Notify: salidas');
+      field('popupNotifyNick','Notify: cambios de nick');
+      field('ignoreBotNotices','Excluir NOTICE de bots de la campanita y avisos flotantes');
+      field('noticeBotNicks','Otros nicks de bots (separados por comas)','text',(s.noticeBotNicks||[]).join(', '));
+      host.append(el('p','muted','Se reconocen los servicios habituales y los usuarios marcados como bot por el servidor. Agregá aquí otros bots sin esa marca. Sus NOTICE se conservan en la conversación.'));
+      host.append(el('h4','','Notificaciones de Windows'));
+
       field(
         "notifyPrivates",
         "Notificar privados",
@@ -263,8 +277,10 @@
             .split(",")
             .map((x) => x.trim())
             .filter(Boolean);
-        if (key === "notifications")
+        if (key === "notifications") {
           values.notifications = values.notifyPrivates || values.notifyMentions;
+          values.noticeBotNicks=values.noticeBotNicks.split(',').map(n=>n.trim()).filter(Boolean);
+        }
         if (key === "notice") {
           values.noticeDestinations = [
             ...host.querySelectorAll("[data-route]:checked"),

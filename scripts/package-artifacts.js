@@ -23,6 +23,7 @@ pause
 exit /b %DREAMS_EXIT%
 `;
 fs.writeFileSync(path.join(appDir, 'Iniciar-con-diagnostico.cmd'), launcher.replace(/\n/g, '\r\n'));
+fs.copyFileSync(path.join(root, 'docs', 'AVISOS-DEL-SISTEMA.md'), path.join(appDir, 'AVISOS-DEL-SISTEMA.md'));
 fs.copyFileSync(path.join(root, 'README.md'), path.join(appDir, 'LEEME.md'));
 fs.copyFileSync(path.join(root, 'scripts', 'sign-personal.ps1'), path.join(appDir, 'sign-personal.ps1'));
 fs.copyFileSync(path.join(root, 'docs', 'FIRMA-PERSONAL.md'), path.join(appDir, 'FIRMA-PERSONAL.md'));

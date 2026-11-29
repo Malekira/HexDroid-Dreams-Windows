@@ -37,6 +37,9 @@ jobs:
       - name: Test Buscaminas with two clients
         run: node scripts/smoke-minesweeper-desktop.js
         timeout-minutes: 3
+      - name: Test system alerts and automatic WHO
+        run: node scripts/smoke-system-alerts-desktop.js
+        timeout-minutes: 2
       - name: Test desktop interface
         shell: pwsh
         run: |
@@ -103,6 +106,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-minesweeper-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged system alerts and automatic WHO
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-system-alerts-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
       - uses: actions/upload-artifact@v4

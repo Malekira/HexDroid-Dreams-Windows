@@ -1,11 +1,11 @@
-# Próxima actualización autorizada
+# Solicitudes posteriores al Buscaminas
 
-Después del Buscaminas, implementar:
+Implementadas en beta.12:
 
-- Notificaciones flotantes configurables bajo el nombre Avisos del sistema.
-- Privados: sin avisos flotantes por defecto, con notificaciones de Windows permitidas; controles independientes.
-- Menciones, NOTICE y Notify configurables por tipo; mantener estilo centrado abajo.
-- NOTICE de bots: excluir de campanita y avisos flotantes; conservar en ventana de NOTICE.
-- Suprimir respuestas automáticas WHO/WHOX de Status al entrar a salas, incluidos token 152 y fin de WHO. Conservar WHO/WHOIS solicitados explícitamente y actualizar usuarios normalmente.
+- Avisos del sistema configurables e independientes de Windows.
+- Privados sin aviso flotante por defecto.
+- Menciones, NOTICE y entradas/salidas/cambios de nick de Notify configurables.
+- NOTICE de bots excluidos de campanita y flotantes; conversación conservada.
+- WHO/WHOX automático de entrada a sala silencioso en Status; consultas manuales conservadas.
 
-Estado: autorizado por el usuario para después de la entrega del Buscaminas.
+Ver AVISOS-DEL-SISTEMA.md para configuración y detección de bots sin marca.

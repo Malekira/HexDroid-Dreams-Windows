@@ -63,6 +63,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.ownAvatarTemplate =
         profile.ownAvatarTemplate || this.profile.photoUrl;
       this.pendingWhois = new Map();
+      this.whoRequests = new (require("./who-requests").WhoRequests)();
       this.identityCache = new (require("./identity-cache").IdentityCache)();
       this.avatarDiscovery = profile.avatarDiscovery !== false;
       this.avatarSequence = 0;
@@ -141,6 +142,8 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.lastConnectionError=null;this.lastConnectionAlert=null;this.lastRegistrationError=null;
       this.avatarSubscribed = false;
       this.userStates.clear();
+      this.whoRequests.clear();
+      this.pendingWho=null;
       this.identityCache.rows.clear();
       this.open().catch((e) => this.fail(e.message));
     }
@@ -690,6 +693,10 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           networkIcon: this.networkIcon,
         });
       }
+      if(['352','354'].includes(c)&&(c==='352'||p[1]==='152')){
+        const nick=p[5],flags=p[6]||'';if(nick){const bot=flags.includes('B');this.userStates.set(fold(nick),{...(this.userStates.get(fold(nick))||{}),bot});this.emit('user-state',{nick,bot});}
+      }
+      if(c==='335'&&/\bbot\b/i.test(p.slice(2).join(' '))){const nick=p[1];this.userStates.set(fold(nick),{...(this.userStates.get(fold(nick))||{}),bot:true});this.emit('user-state',{nick,bot:true});}
       if(c==='311'){
         const state={...(this.userStates.get(fold(p[1]))||{}),ident:p[2],host:p[3]};this.userStates.set(fold(p[1]),state);
       }
@@ -1022,6 +1029,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             if (this.capabilities.has("draft/metadata-2"))
               this.sendRaw("METADATA " + p[0] + " SYNC");
           }
+          this.whoRequests.add(p[0],"*",true);
           this.sendRaw("WHO " + p[0] + (this.whox ? " %tcuhnfar,152" : ""));
         }
       } finally {
@@ -1139,6 +1147,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         const timing=require('../whois-time').parse317(m.params.slice(2));
         data={...data,text:data.text+ (timing.idle?' · Inactividad: '+timing.idle:'')+(timing.connectedAt?' · Conectado desde: '+timing.connectedAt+' · Tiempo conectado: '+timing.connectedFor:'')};
       }
+      if(type==='server'&&m){const who=this.whoRequests.reply(m,this.batches);if(who)data={...data,...who};}
       if (type === "server" && m && m.command === "318")
         this.pendingWhois.delete(fold(m.params[1] || ""));
       return super.emit(type, data, ...rest);
@@ -1293,9 +1302,12 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         if (this.pendingWhois.size > 100)
           this.pendingWhois.delete(this.pendingWhois.keys().next().value);
       }
-      if (!this.capabilities.has("labeled-response"))
+      if (!this.capabilities.has("labeled-response")){
+        const who=/^WHO\s+(\S+)/i.exec(command);if(who)this.whoRequests.add(who[1],target);
         return this.sendRaw(command);
+      }
       const label = crypto.randomUUID();
+      const who=/^WHO\s+(\S+)/i.exec(command);if(who)this.whoRequests.add(who[1],target,false,label);
       this.labels.set(label, { target, time: Date.now() });
       if (this.labels.size > 200)
         this.labels.delete(this.labels.keys().next().value);
