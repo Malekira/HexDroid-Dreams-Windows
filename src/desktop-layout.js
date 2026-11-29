@@ -346,13 +346,6 @@
     category.append(items);
     commands.popup.append(category);
   }
-  commands.popup.append(
-    el(
-      "p",
-      "menu-note",
-      "Elegí el comando, completá sus argumentos y presioná Enter para enviarlo.",
-    ),
-  );
   window.updateDreamsCommandMenu = () => {
     const n = active && network(active.id),
       c = selected(),

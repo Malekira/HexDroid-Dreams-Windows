@@ -149,7 +149,7 @@ class MslVM {
  menu(fields,key){const m=this.aliases.menus.find(m=>m.key===String(key));if(!m)throw Error('Opción de menú no disponible.');return this.line(fields,m.code);}
  menuLabels(fields){
   const globals=new Map(this.globals),groups=new Map(this.groups);
-  try{let rows;this.execute(fields,()=>{rows=this.aliases.menus.map(m=>({...m,label:m.path.map(p=>this.value(p,{args:[],locals:new Map(),depth:0})).join(' › ').replace(/&/g,'')}));});return rows.map(({code,...m})=>m);}
+  try{let rows;this.execute(fields,()=>{rows=this.aliases.menus.map(m=>(()=>{const path=m.path.map(p=>this.value(p,{args:[],locals:new Map(),depth:0}).replace(/&/g,''));return {...m,path,label:path.join(' › ')};})());});return rows.map(({code,...m})=>m);}
   finally{this.globals=globals;this.groups=groups;this.compat.rollback();}
  }
  step(){if(++this.steps>10000)throw Error('Se excedió el presupuesto de instrucciones mSL.');}

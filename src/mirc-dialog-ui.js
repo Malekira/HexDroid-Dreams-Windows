@@ -78,6 +78,9 @@
    if(c.type==='tab'){node.setAttribute('role','tab');node.setAttribute('aria-selected',String(definition.activeTab===c.id));node.tabIndex=definition.activeTab===c.id?0:-1;}
    input.setAttribute('aria-label',(c.label||c.text||'Control '+c.id).replace(/&/g,''));if(flags.includes('notab'))input.tabIndex=-1;
   }
+  item.root.querySelector('.mirc-text-file-tools')?.remove();
+  const exchange=definition.controls.filter(c=>c.type==='edit'&&opts(c).includes('hexdreams-file')&&!c.hidden&&!c.disabled);
+  if(exchange.length){const tools=el('div','mirc-text-file-tools');for(const c of exchange){const node=item.controls.get(c.id);for(const [label,operation]of [['Abrir TXT…','import'],['Guardar TXT…','export']]){if(operation==='import'&&c.readOnly)continue;const b=el('button','mod-button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{const r=await api.advanced('script.textFile',{operation,text:node.value});if(r?.error)throw Error(r.error);if(!r.cancelled&&operation==='import'){node.value=r.text;node.dispatchEvent(new Event('input',{bubbles:true}));node.focus();}}catch(e){notify(e.message,true);}finally{b.disabled=false;}};tools.append(b);}}const header=item.root.querySelector('.dialog-header');header.insertBefore(tools,header.querySelector('button'));}
   for(const node of old.values())node.remove();
   if(!item.root.open)item.root.show();if(item.position)position(item,item.position.left,item.position.top);
   if(opening||definition.focus){raise(item.root);if(typeof definition.focus==='string')focus(item,definition.focus);else if(opening){const c=definition.controls.find(c=>['edit','combo','list','button','check'].includes(c.type)&&!c.disabled&&!c.hidden);if(c)focus(item,c.id);else item.root.focus();}}

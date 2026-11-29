@@ -107,3 +107,9 @@ está anotando.
 - Desactivar la automatización no debe quitar un modo obtenido manualmente.
 - No implementar este bloque todavía: conservarlo como pendiente de la sesión
   de anotaciones actual.
+
+## Pendientes de la conversación completados · 29 de noviembre de 2026
+
+Implementados en 0.40.0-beta.19: submenús generales de addons hacia la derecha; Control PV v92 con TXT; última carpeta de scripts y carpeta Scripts del portable; título Notify sin botón y filtro compacto; selector de red pequeño y conexión junto al selector; retirar comentario de Comandos; logo grande y By DramatiiK Dreams en Acerca de; etiqueta Notice; apartado Notify y reorganización de opciones comunes en General; fotos/iniciales excluidas de selección y arrastre; Info de sala y agregar sala actual a favoritas sin privilegios de operador.
+
+La lista de autoaceptados queda a la izquierda, con campo y botones Agregar/Quitar apilados a la derecha, como en v90. El nuevo addon conserva esa disposición.

@@ -46,6 +46,9 @@ jobs:
       - name: Test private control v89 and pending toolbar
         run: node scripts/smoke-pv89-desktop.js
         timeout-minutes: 2
+      - name: Test Control PV v92 TXT exchange and submenus
+        run: node scripts/smoke-pv92-desktop.js
+        timeout-minutes: 2
       - name: Test desktop interface
         shell: pwsh
         run: |
@@ -134,6 +137,13 @@ jobs:
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-pv89-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged Control PV v92 TXT exchange and submenus
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-pv92-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
       - uses: actions/upload-artifact@v4
         with:
@@ -160,7 +170,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           file="HexDreams-IRC-${version}-Windows-x64.zip"
           (cd release && sha256sum "$file" > "${file%.zip}.sha256")
-          gh release create "dreams-windows-v${version}" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "addons/Control_Privados_mIRC_v89.mrc" "docs/downloads/Control_Privados_mIRC_v89.zip" \
+          gh release create "dreams-windows-v${version}" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "addons/Control_Privados_mIRC_v92.mrc" "docs/downloads/Control_Privados_mIRC_v92.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "HexDreams IRC ${version} para Windows — versión de prueba" \
             --notes-file RELEASE-NOTES.md --prerelease --latest=false

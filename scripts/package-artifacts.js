@@ -29,6 +29,8 @@ fs.copyFileSync(path.join(root, 'scripts', 'sign-personal.ps1'), path.join(appDi
 fs.copyFileSync(path.join(root, 'docs', 'FIRMA-PERSONAL.md'), path.join(appDir, 'FIRMA-PERSONAL.md'));
 fs.cpSync(path.join(root, 'extras'), path.join(appDir, 'Extras'), {recursive:true});
 if(fs.existsSync(path.join(root,'addons')))fs.cpSync(path.join(root,'addons'),path.join(appDir,'Extras'),{recursive:true});
+fs.mkdirSync(path.join(appDir,'Scripts'),{recursive:true});
+fs.writeFileSync(path.join(appDir,'Scripts','LEEME.txt'),'Carpeta predeterminada para scripts .hex y addons compatibles .mrc/.xcr.\r\nLa aplicación recuerda la última carpeta que elegiste.\r\n');
 const mircExamples=path.join(appDir,'Extras','mIRC');
 fs.mkdirSync(mircExamples,{recursive:true});
 for(const file of ['moderacion-basica.mrc','avisos-join.mrc'])fs.copyFileSync(path.join(root,'docs','examples',file),path.join(mircExamples,file));

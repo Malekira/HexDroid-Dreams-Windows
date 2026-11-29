@@ -111,12 +111,12 @@ async function run() {
     await page.getByRole('button',{name:'Mostrar topic',exact:true}).click();
     await page.getByRole('separator',{name:'Altura del topic',exact:true}).focus();await page.keyboard.press('Home');
     await expect(page.locator('#conversation-subtitle')).toHaveCSS('height','32px');
-    await page.getByRole('button',{name:'Notify: usuarios en línea',exact:true}).click();
+    await page.evaluate(()=>window.openDreamsNotify());
     await page.getByRole('textbox',{name:'Nick para Notify',exact:true}).fill('Alice');await page.locator('#notify-dialog').getByRole('button',{name:'Añadir',exact:true}).click();
     await expect(page.locator('#notify-list')).toContainText('En línea');
     await page.getByRole('checkbox',{name:'Mostrar eventos en un privado',exact:true}).check();
 
-    const notifyWhoisBefore=received.filter(line=>line.startsWith('WHOIS ')).length;await page.locator('#notify-list').getByRole('button',{name:'Alice',exact:true}).click();await expect(page.locator('#user-profile')).toBeVisible();await expect(page.locator('#user-profile h3')).toHaveText('Alice');expect(received.filter(line=>line.startsWith('WHOIS ')).length).toBe(notifyWhoisBefore);await page.getByRole('button',{name:'Notify: usuarios en línea',exact:true}).click();
+    const notifyWhoisBefore=received.filter(line=>line.startsWith('WHOIS ')).length;await page.locator('#notify-list').getByRole('button',{name:'Alice',exact:true}).click();await expect(page.locator('#user-profile')).toBeVisible();await expect(page.locator('#user-profile h3')).toHaveText('Alice');expect(received.filter(line=>line.startsWith('WHOIS ')).length).toBe(notifyWhoisBefore);await page.evaluate(()=>window.openDreamsNotify());
 
     await expect(page.getByRole('button',{name:'Notify Alice en línea',exact:true})).toBeVisible();
     expect(await app.evaluate(()=>global.__notifyBeeps)).toBe(0);
@@ -129,7 +129,7 @@ async function run() {
     await page.getByRole('button',{name:'Cerrar Notify',exact:true}).click();
     await page.getByRole('button',{name:'Registro Notify *notify*',exact:true}).click();await expect(page.locator('#conversation-title')).toHaveText('Notify');await expect(page.locator('#message-input')).toBeDisabled();await expect(page.locator('#messages')).toContainText('Alice (ident@host) se desconectó');await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
 
-    await page.getByRole('button',{name:'Notify: usuarios en línea',exact:true}).click();
+    await page.evaluate(()=>window.openDreamsNotify());
     await page.locator('#notify-list .notify-row').filter({hasText:'Alice'}).getByRole('button',{name:'WHOIS',exact:true}).click();
     await expect(page.locator('#whois-profile-dialog')).toContainText('Alice Test');
     await expect(page.locator('#whois-profile-dialog')).toContainText('0 h 2 min 5 s');

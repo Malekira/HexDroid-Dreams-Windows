@@ -227,9 +227,11 @@ function messageRow(id, c, m, context) {
         (m.nick || "?").slice(0, 2).toUpperCase(),
       ),
       src = photo;
+    avatar.draggable=false;avatar.setAttribute("aria-hidden","true");
     if (src) {
       const img = el("img");
       img.src = src;
+      img.draggable=false;
       img.alt = m.nick;
       avatar.replaceChildren(img);
     }
@@ -646,6 +648,8 @@ function conversationMenu(event,id,c) {
     null,
     ...(c.kind==='channel'?[{label:'Mover pestaña a la izquierda',disabled:index<=0,action:()=>move(-1)},{label:'Mover pestaña a la derecha',disabled:index>=sameKind.length-1,action:()=>move(1)}]:[]),
     ...(c.kind === 'channel' ? [
+      {label:'Info de sala',action:()=>window.openDreamsRoomInfo(id,c.name)},
+      {label:'Agregar a favoritas',disabled:!c.joined,action:()=>window.addDreamsRoomFavorite(id,c.name)},
       { label:'Entrar de nuevo en el canal',disabled:c.joined || network(id).state !== 'connected',action:() => sendCommand(id,'*','/join ' + c.name) },
       { label:'Editar topic',disabled:!c.joined,action:() => window.openDreamsRoomTopic ? window.openDreamsRoomTopic(id,c.name) : askAction('Editar topic','Nuevo topic',c.topic,value => sendCommand(id,c.name,'/topic ' + value)) }
     ] : [{ label:'WHOIS',disabled:network(id).state !== 'connected',action:async () => { await sendCommand(id,c.name,'/whois ' + c.name); } }]),
@@ -752,6 +756,7 @@ function openJoin() {
 function info(title, lines) {
   $('info-title').textContent = title; $('info-content').replaceChildren();
   for (const line of lines) $('info-content').append(el('p', 'info-lines', line));
+  if(title==='HexDreams IRC'){const logo=el('img','about-logo');logo.src='assets/logo.png';logo.alt='HexDreams IRC';$('info-content').prepend(logo,el('h2','about-credit','By DramatiiK Dreams'));}
   $('info-dialog').showModal();
 }
 const actions = {

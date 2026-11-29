@@ -285,6 +285,7 @@
     }
   }
   trigger.onclick = () => run(openNotify);
+  window.openDreamsNotify=()=>run(openNotify);
   window.addDreamsNotifyUser = () =>
     run(async () => {
       await openNotify();

@@ -71,6 +71,6 @@ test('loading a different addon preserves existing pending requests and manual a
 });
 test('import rejects an active hex command collision instead of silently running the older private controller',async()=>{
  const {Runtime}=require('../src/services/runtime');let installed=false;
- const context={sessions:{get:()=>null},pick:async()=>path.join(__dirname,'fixtures/mirc/Control_Privados_mIRC_v87.mrc'),scripts:{completions:()=>[{name:'pvconfig',script:'Control-anterior.hex'}]},mirc:{install:async()=>{installed=true;}}};
+ const context={sessions:{get:()=>null},pickScript:async()=>path.join(__dirname,'fixtures/mirc/Control_Privados_mIRC_v87.mrc'),scripts:{completions:()=>[{name:'pvconfig',script:'Control-anterior.hex'}]},mirc:{install:async()=>{installed=true;}}};
  await assert.rejects(Runtime.prototype.action.call(context,'script.mirc.import'),/Desactivá primero.*Control-anterior/);assert.equal(installed,false);
 });

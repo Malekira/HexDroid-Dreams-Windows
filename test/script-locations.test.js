@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {ScriptLocations}=require('../src/services/script-locations');
+test('script chooser defaults to portable Scripts and restores the last directory across launches',t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dreams-locations-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const initial=path.join(dir,'program','Scripts'),data=path.join(dir,'profile'),last=path.join(dir,'elsewhere');fs.mkdirSync(last);const location=new ScriptLocations(data,initial);assert.equal(location.current(),initial);assert.ok(fs.statSync(initial).isDirectory());location.remember(path.join(last,'test.mrc'));assert.equal(new ScriptLocations(data,initial).current(),last);fs.rmSync(last,{recursive:true});assert.equal(new ScriptLocations(data,initial).current(),initial);});

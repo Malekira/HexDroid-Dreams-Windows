@@ -544,6 +544,9 @@ class Runtime {
       );
     client.sendRaw(`PRIVMSG ${nick} :\x01${line}\x01`);
   }
+  scriptLocations(){return this.locations ||= new (require('./script-locations').ScriptLocations)(this.directory,path.join(this.electron.app.isPackaged?path.dirname(process.execPath):this.electron.app.getAppPath?.()||path.resolve(__dirname,'../..'),'Scripts'));}
+  async pickScript(options){const locations=this.scriptLocations(),file=await this.pick({...options,defaultPath:locations.current()});if(file)locations.remember(file);return file;}
+  async saveScript(options){const locations=this.scriptLocations(),file=await this.destination({...options,defaultPath:path.join(locations.current(),options.defaultPath||'script.hex')});if(file)locations.remember(file);return file;}
   async pick(options) {
     const result = await this.electron.dialog.showOpenDialog(this.getWindow(), {
       properties: ["openFile"],
@@ -1031,13 +1034,19 @@ class Runtime {
         const collisions=this.scripts.completions().filter(a=>names.includes(a.name.toLowerCase()));if(collisions.length)throw Error('Desactivá primero el script .hex que comparte comandos: '+collisions.map(a=>a.script).join(', '));
         return this.mirc.update(data.id,data);
       }
-      case 'script.mirc.openFile':{const file=await this.pick({filters:[{name:'Scripts compatibles',extensions:['mrc','xcr']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>262144)throw Error('El script supera 256 KB.');return{name:path.basename(file),source:require('../scripts/mirc/importer').decode(fs.readFileSync(file)).source};}
-      case 'script.mirc.exportSource':{require('../scripts/mirc/language').compile(data.source);const file=await this.destination({defaultPath:path.basename(String(data.name||'addon.mrc')),filters:[{name:'Scripts compatibles',extensions:['mrc','xcr']}]});if(file)fs.writeFileSync(file,data.source,{encoding:'utf8',mode:0o600});return{ok:!!file};}
+      case 'script.textFile':{
+        if(data.operation==='import'){const file=await this.pick({filters:[{name:'Lista de texto',extensions:['txt']}]});if(!file)return {cancelled:true};if(fs.statSync(file).size>65536)throw Error('El TXT supera 64 KB.');const text=fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');if(text.length>16384||text.includes('\0'))throw Error('El texto supera el límite del addon o contiene caracteres no admitidos.');return {text};}
+        if(data.operation!=='export'||typeof data.text!=='string'||data.text.length>16384||data.text.includes('\0'))throw Error('Exportación de texto no válida.');
+        const file=await this.destination({defaultPath:'lista.txt',filters:[{name:'Lista de texto',extensions:['txt']}]});if(!file)return {cancelled:true};fs.writeFileSync(file,data.text.replace(/\r\n?/g,'\n').replace(/\n/g,'\r\n'),{encoding:'utf8',mode:0o600});return {ok:true};
+      }
+      case 'script.folder':{const locations=this.scriptLocations();fs.mkdirSync(locations.folder,{recursive:true});const error=await this.electron.shell.openPath(locations.folder);if(error)throw Error(error);return {ok:true};}
+      case 'script.mirc.openFile':{const file=await this.pickScript({filters:[{name:'Scripts compatibles',extensions:['mrc','xcr']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>262144)throw Error('El script supera 256 KB.');return{name:path.basename(file),source:require('../scripts/mirc/importer').decode(fs.readFileSync(file)).source};}
+      case 'script.mirc.exportSource':{require('../scripts/mirc/language').compile(data.source);const file=await this.saveScript({defaultPath:path.basename(String(data.name||'addon.mrc')),filters:[{name:'Scripts compatibles',extensions:['mrc','xcr']}]});if(file)fs.writeFileSync(file,data.source,{encoding:'utf8',mode:0o600});return{ok:!!file};}
       case 'script.mirc.list':return this.mirc.list();
       case 'script.mirc.configure':return this.mirc.configure(data.id,data.enabled);
       case 'script.mirc.remove':return this.mirc.remove(data.id);
       case 'script.mirc.import': {
-        const file=await this.pick({filters:[{name:'Addons mIRC (subconjunto compatible)',extensions:['mrc','xcr']}]});
+        const file=await this.pickScript({filters:[{name:'Addons mIRC (subconjunto compatible)',extensions:['mrc','xcr']}]});
         if(!file)return {cancelled:true};
         if(fs.statSync(file).size>262144)throw Error('El addon supera 256 KB.');
         const bytes=fs.readFileSync(file),source=require('../scripts/mirc/importer').decode(bytes).source;
@@ -1047,15 +1056,15 @@ class Runtime {
         return this.mirc.install(path.basename(file),bytes,{network:this.activeConversation?.id||this.getConfig().profiles[0]?.id,buffer:'*'});
       }
       case 'script.mirc.inspect': {
-        const file=await this.pick({filters:[{name:'Addons mIRC (diagnóstico)',extensions:['mrc','xcr']}]});
+        const file=await this.pickScript({filters:[{name:'Addons mIRC (diagnóstico)',extensions:['mrc','xcr']}]});
         if(!file)return{cancelled:true};
         if(fs.statSync(file).size>262144)throw Error('El addon supera 256 KB.');
         return require('../scripts/mirc/importer').inspect(fs.readFileSync(file),path.basename(file));
       }
-      case 'script.openFile':{const file=await this.pick({filters:[{name:'Scripts .hex',extensions:['hex']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>262144)throw Error('El script supera 256 KB.');return{name:path.basename(file),source:fs.readFileSync(file,'utf8')};}
-      case 'script.exportSource':{if(typeof data.source!=='string'||Buffer.byteLength(data.source)>262144)throw Error('El script supera 256 KB.');const file=await this.destination({defaultPath:path.basename(String(data.name||'script.hex')),filters:[{name:'Scripts .hex',extensions:['hex']}]});if(file)fs.writeFileSync(file,data.source,{encoding:'utf8',mode:0o600});return{ok:!!file};}
+      case 'script.openFile':{const file=await this.pickScript({filters:[{name:'Scripts .hex',extensions:['hex']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>262144)throw Error('El script supera 256 KB.');return{name:path.basename(file),source:fs.readFileSync(file,'utf8')};}
+      case 'script.exportSource':{if(typeof data.source!=='string'||Buffer.byteLength(data.source)>262144)throw Error('El script supera 256 KB.');const file=await this.saveScript({defaultPath:path.basename(String(data.name||'script.hex')),filters:[{name:'Scripts .hex',extensions:['hex']}]});if(file)fs.writeFileSync(file,data.source,{encoding:'utf8',mode:0o600});return{ok:!!file};}
       case "script.import": {
-        const file = await this.pick({
+        const file = await this.pickScript({
           filters: [{ name: "Hex scripts", extensions: ["hex"] }],
         });
         if (!file) return { cancelled: true };

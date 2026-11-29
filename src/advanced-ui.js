@@ -61,7 +61,7 @@
   const names = {
     networks: "Autenticación y proxy",
     history: "Historial",
-    general:"Configuración general",away:"Configuración de Away",notice:"Configuración de NOTICE",notifications:"Configuración de notificaciones",highlight:"Configuración de resaltado",sound:"Configuración de sonido",
+    general:"Configuración general",away:"Configuración de Away",notice:"Configuración de Notice",notify:"Notify",notifications:"Configuración de notificaciones",highlight:"Configuración de resaltado",sound:"Configuración de sonido",
     palette:"Colores del entorno",
     dcc: "Transferencias DCC",
     crypto: "Cifrado",
@@ -386,7 +386,7 @@
       window.renderDreamsThemeManager?.(body);
       const fields={};for(const[key,label]of Object.entries({bg:'Fondo de conversación',sidebar:'Fondo de paneles',surface:'Ventanas y controles',raised:'Superficies destacadas',border:'Bordes',text:'Texto normal',muted:'Texto secundario',accent:'Color de selección'}))fields[key]=input(label,config.settings.customColors?.[key]||getComputedStyle(document.documentElement).getPropertyValue('--'+key).trim(),'color');
       button('Guardar colores del entorno',()=>settings({customColors:Object.fromEntries(Object.entries(fields).map(([key,field])=>[key,field.value]))}));button('Restaurar colores del tema',()=>settings({customColors:{}}));
-    } else if (['general','away','notice','notifications','highlight','sound'].includes(section)) {
+    } else if (['general','away','notice','notify','notifications','highlight','sound'].includes(section)) {
       window.renderDreamsChatPreferences(body,section,settings);
     } else if (section === "crypto") {
       const c = requireContext();
@@ -554,6 +554,7 @@
       button("Actualizar transferencias", () => show());
     } else if (section === "scripts") {
       note("Los scripts se activan automáticamente al importarlos o crearlos.");
+      button("Abrir carpeta de scripts",()=>call("script.folder"));
       function tableSection(title,scripts,compatible){
         const group=el('section','scripts-group'),toolbar=el('div','scripts-group-toolbar'),heading=el('h3','',title);toolbar.append(heading);group.append(toolbar);body.append(group);
         if(compatible){

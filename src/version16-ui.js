@@ -13,7 +13,8 @@
   const labels = {
     general: "General",
     away: "Away",
-    notice: "NOTICE",
+    notice: "Notice",
+    notify: "Notify",
     notifications: "Notificaciones",
     highlight: "Resaltado",
     sound: "Sonido",
@@ -36,6 +37,12 @@
       return i;
     }
     if (key === "general") {
+      field("sendTyping", "Enviar aviso «Estoy escribiendo»");
+      field("notifyWhileFocused", "Avisar con la ventana activa");
+      field("notifyInCurrentRoom", "Avisar también en la sala que estoy viendo");
+      field("flashOnMention", "Destacar la ventana");
+      host.append(el('p','muted','Ventana activa y sala actual: se aplican a privados, menciones y Notice, tanto flotantes como de Windows. Notify se configura por separado.'));
+
       field(
         "minimizeToTray",
         "Minimizar a la bandeja",
@@ -80,7 +87,7 @@
     }
     if (key === "notice") {
       const row = el("div", "notice-destinations"),
-        title = el("span", "", "Mostrar NOTICE en:");
+        title = el("span", "", "Mostrar Notice en:");
       row.append(title);
       host.append(row);
       for (const [value, label] of [
@@ -94,7 +101,7 @@
         i.type = "checkbox";
         i.checked = (s.noticeDestinations || ["original"]).includes(value);
         i.dataset.route = value;
-        i.setAttribute("aria-label", "NOTICE en " + label);
+        i.setAttribute("aria-label", "Notice en " + label);
         l.append(i, document.createTextNode(label));
         row.append(l);
       }
@@ -105,33 +112,33 @@
           "Puedes elegir varios destinos. Sala utiliza la sala de origen o la sala activa de esa red. Si no hay una sala activa o el aviso no tiene PV, se utiliza Status.",
         ),
       );
-      field("noticeWindow", "Mostrar todos los NOTICE en una ventana de Sistema", "checkbox", s.noticeWindow===true);
+      field("noticeWindow", "Mostrar todos los Notice en una ventana de Sistema", "checkbox", s.noticeWindow===true);
       field("noticePopup", "Enviar notificación emergente de Windows");
       const useColor = field(
           "useNoticeColor",
-          "Personalizar color del NOTICE",
+          "Personalizar color del Notice",
           "checkbox",
           !!s.noticeColor,
         ),
         color = field(
           "noticeColor",
-          "Color del NOTICE",
+          "Color del Notice",
           "color",
           s.noticeColor || "#bca0ff",
         ),
         useBg = field(
           "useNoticeBackground",
-          "Personalizar fondo del NOTICE",
+          "Personalizar fondo del Notice",
           "checkbox",
           !!s.noticeBackground,
         ),
         bg = field(
           "noticeBackground",
-          "Fondo del NOTICE",
+          "Fondo del Notice",
           "color",
           s.noticeBackground || "#191b3a",
         ),
-        style = field("noticeStyle", "Estilo del NOTICE", "select");
+        style = field("noticeStyle", "Estilo del Notice", "select");
       for (const [v, t] of [
         ["normal", "Normal"],
         ["bold", "Negrita"],
@@ -146,7 +153,7 @@
       const sample = el(
         "p",
         "writing-preview",
-        "NOTICE · Ejemplo de aviso recibido",
+        "Notice · Ejemplo de aviso recibido",
       );
       host.append(sample);
       const preview = () => {
@@ -180,13 +187,7 @@
       field('systemAlerts','Activar avisos del sistema');
       field('popupPrivates','Avisos flotantes de privados','checkbox',s.popupPrivates===true);
       field('popupMentions','Avisos flotantes de menciones');
-      field('popupNotices','Avisos flotantes de NOTICE');
-      field('popupNotifyOnline','Notify: entradas');
-      field('popupNotifyOffline','Notify: salidas');
-      field('popupNotifyNick','Notify: cambios de nick');
-      field('ignoreBotNotices','Excluir NOTICE de bots de la campanita y avisos flotantes');
-      field('noticeBotNicks','Otros nicks de bots (separados por comas)','text',(s.noticeBotNicks||[]).join(', '));
-      host.append(el('p','muted','Se reconocen los servicios habituales y los usuarios marcados como bot por el servidor. Agregá aquí otros bots sin esa marca. Sus NOTICE se conservan en la conversación.'));
+      field('popupNotices','Avisos flotantes de Notice');
       host.append(el('h4','','Notificaciones de Windows'));
 
       field(
@@ -201,19 +202,23 @@
         "checkbox",
         s.notifications !== false && s.notifyMentions !== false,
       );
-      field("sendTyping", "Enviar aviso «Estoy escribiendo»");
-      field("notifyWhileFocused", "Avisar con la ventana activa");
-      field(
-        "notifyInCurrentRoom",
-        "Avisar también en la sala que estoy viendo",
-      );
-      field("flashOnMention", "Destacar la ventana");
       field(
         "notificationPreview",
         "Mostrar contenido en la notificación",
         "checkbox",
         s.notificationPreview === true,
       );
+    }
+    if(key==='notify'){
+      host.append(el('h4','','Avisos flotantes de Notify'));
+      field('popupNotifyOnline','Notify: entradas');field('popupNotifyOffline','Notify: salidas');field('popupNotifyNick','Notify: cambios de nick');
+      host.append(el('h4','','Notificaciones de Windows y sonido'));
+      field('notifyPresence','Avisar cambios de conexión');field('notifyPresenceOffline','Avisar también desconexiones');field('notifyNickChanges','Avisar cambios de nick');field('notifyPresenceSound','Sonido de Notify');field('notifyPrivateLog','Mostrar eventos en la ventana Notify','checkbox',s.notifyPrivateLog===true);
+      const manage=el('button','secondary','Administrar listas de Notify');manage.type='button';manage.onclick=()=>{document.getElementById('settings-dialog').close();window.openDreamsNotify?.();};host.append(manage);
+    }
+    if(key==='notice'){
+      host.append(el('h4','','Filtro de bots · campanita y avisos flotantes'));
+      field('ignoreBotNotices','Excluir Notice de bots de la campanita y avisos flotantes');field('noticeBotNicks','Otros nicks de bots (separados por comas)','text',(s.noticeBotNicks||[]).join(', '));
     }
     let scope;
     if (key === "highlight") {
@@ -279,9 +284,10 @@
             .filter(Boolean);
         if (key === "notifications") {
           values.notifications = values.notifyPrivates || values.notifyMentions;
-          values.noticeBotNicks=values.noticeBotNicks.split(',').map(n=>n.trim()).filter(Boolean);
+
         }
         if (key === "notice") {
+          values.noticeBotNicks=values.noticeBotNicks.split(',').map(n=>n.trim()).filter(Boolean);
           values.noticeDestinations = [
             ...host.querySelectorAll("[data-route]:checked"),
           ].map((i) => i.dataset.route);
@@ -317,6 +323,7 @@
       document.querySelector(".settings-content").append(section);
       b.onclick = () => window.renderDreamsChatPreferences(section, key);
     }
+    b.textContent=label;
     children.append(b);
   }
   const writingButton = el("button", "", "Diccionario y nick completion"),
