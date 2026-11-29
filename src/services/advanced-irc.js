@@ -1029,8 +1029,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             if (this.capabilities.has("draft/metadata-2"))
               this.sendRaw("METADATA " + p[0] + " SYNC");
           }
-          this.whoRequests.add(p[0],"*",true);
-          this.sendRaw("WHO " + p[0] + (this.whox ? " %tcuhnfar,152" : ""));
+          this.refreshWho(p[0]);
         }
       } finally {
         this.currentMessage = previous;this.currentPresenceRoutine=previousRoutine;
@@ -1292,6 +1291,11 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           message,
         });
       this.emit("message", message);
+    }
+    refreshWho(channel) {
+      token(channel,'Sala');
+      this.whoRequests.add(channel,'*',true);
+      return this.sendRaw('WHO '+channel+(this.whox?' %tcuhnfar,152':''));
     }
     request(command, target) {
       if (/^WHO /i.test(command))
