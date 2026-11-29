@@ -58,7 +58,9 @@ class Presence {
       this.timer.unref();
     }
   }
+  automatic(line,polling=false){const send=()=>{if(this.suspended)return;this.polling=polling;try{this.client.sendRaw(line);}finally{this.polling=false;}};if(this.client.background)this.client.background.add("presence:"+line,send);else send();}
   configure(names) {
+    this.client.background?.cancel("presence:");
     this.names = normalizeNotify(names);
     const tracked=new Set(this.trackedNames().map(fold));
     for (const key of this.aliases.keys())
@@ -70,7 +72,7 @@ class Presence {
     for(const key of this.unknownHosts)if(!currentTracked.has(key))this.unknownHosts.delete(key);
     if (!this.client.ready || this.suspended) return;
     if (this.monitor) {
-      this.client.sendRaw("MONITOR C");
+      this.automatic("MONITOR C");
       const names = [
         ...new Map(
           this.trackedNames().map((n) => {
@@ -82,7 +84,7 @@ class Presence {
       const selected = names.slice(0, this.monitorLimit);
       this.monitored = new Set(selected.map(fold));
       for (let i = 0; i < selected.length; i += 5)
-        this.client.sendRaw("MONITOR + " + selected.slice(i, i + 5).join(","));
+        this.automatic("MONITOR + " + selected.slice(i, i + 5).join(","));
     }
     this.poll();
   }
@@ -107,7 +109,7 @@ class Presence {
     if (this.pending.some((q) => Date.now() - q.time < 20000)) return;
     this.pending = [];
     this.polling=true;
-    try {for (let i = 0; i < names.length; i += 5)c.sendRaw("ISON " + names.slice(i, i + 5).join(" "));}
+    try {for (let i = 0; i < names.length; i += 5)this.automatic("ISON " + names.slice(i, i + 5).join(" "),true);}
     finally {this.polling=false;}
   }
   observe(line) {
@@ -214,9 +216,9 @@ class Presence {
     if(m.command==='303'&&!this.pending.length&&this.needsPrivatePoll){this.needsPrivatePoll=false;this.poll();}
     if (m.command === "730" || m.command === "731")
       for (const mask of (p.at(-1) || "").split(","))
-        this.update(mask.split("!")[0], m.command === "730",{mask});
+        {const address=mask.trim().split(/ +/)[0];this.update(address.split("!")[0], m.command === "730",{mask:address});}
     if (m.command === "734") {
-      this.client.sendRaw("MONITOR C");
+      this.automatic("MONITOR C");
       this.monitor = false;
       this.monitorFailed = true;
       this.monitored.clear();

@@ -301,7 +301,7 @@ class Runtime {
         if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Notify · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,hostUnavailable:data.hostUnavailable,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
         if(s.notifications!==false&&s.notifyPresence!==false&&(renamed?s.notifyNickChanges!==false:data.online||s.notifyPresenceOffline!==false)){
           if(s.notifyPresenceSound!==false)this.electron.shell.beep();
-          if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(renamed?'Cambio de nick':name),body:text+(data.host?' · '+(data.ident?data.ident+'@':'')+data.host:data.hostUnavailable?' · Host no facilitado por la red':''),silent:true});n.show();}
+          if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(renamed?'Cambio de nick':name),body:text+(data.host?' · '+(data.ident?data.ident+'@':'')+data.host:data.hostUnavailable?' · Host no disponible':''),silent:true});n.show();}
         }
       }
     }

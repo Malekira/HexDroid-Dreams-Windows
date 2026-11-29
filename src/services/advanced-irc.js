@@ -18,6 +18,8 @@ const SUPPORTED = [
   "multi-prefix",
   "userhost-in-names",
   "chghost",
+  "draft/extended-monitor",
+  "extended-monitor",
   "setname",
   "standard-replies",
   "draft/chathistory",
@@ -49,6 +51,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.advertised = new Map();
       this.batches = new Map();
       this.pendingEcho = new Map();
+      this.background=new (require("./background-irc").BackgroundIRC)(this);
       this.clones = new (require("./clones").CloneTracker)(this);
       this.labels = new Map();
       this.joined = new Map();
@@ -123,22 +126,23 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         this.avatarSubscribed = false;
       if (!this.ready || !this.capabilities.has("draft/metadata-2")) return;
       try {
-        this.publishOwnAvatar();
+        this.background.add("avatar-publish",()=>this.publishOwnAvatar());
       } catch (e) {
         this.emit("problem", e.message);
       }
       if (!this.avatarDiscovery || this.avatarSubscribed) return;
       this.avatarSubscribed = true;
-      this.sendRaw("METADATA * SUB avatar");
-      this.sendRaw("METADATA * GET avatar");
+      this.background.add("avatar-sub",()=>this.sendRaw("METADATA * SUB avatar"));
+      this.background.add("avatar-get",()=>this.sendRaw("METADATA * GET avatar"));
       for (const channel of this.joined.values())
-        this.sendRaw("METADATA " + channel + " SYNC");
+        this.background.add("avatar-room:"+fold(channel),()=>{if(this.joined.has(fold(channel)))this.sendRaw("METADATA " + channel + " SYNC");});
     }
 
     connect() {
       if (this.socket && !this.socket.destroyed)
         throw new Error("La red ya está conectada.");
       this.lastPublishedAvatar = undefined;
+      this.background.clear();
       this.closed = false;
       this.lastConnectionError=null;this.lastConnectionAlert=null;this.lastRegistrationError=null;
       this.avatarSubscribed = false;
@@ -349,6 +353,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           });
         }
         this.pendingEcho.clear();
+        this.background.clear();
         this.clones.stop();
         this.emit("status", { state: "disconnected", text: reason?"Desconectado · "+reason:"Desconectado", ...(reason?{reason}: {}) });
       });
@@ -460,6 +465,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         throw new Error("Mensaje demasiado largo para IRC.");
       if (!this.socket || this.socket.destroyed || !this.socket.writable)
         throw new Error("La red no está conectada.");
+      if(outgoing)this.background.activity();
       this.socket.write(Buffer.concat([b, Buffer.from("\r\n")]));
       this.presence.observe(command);
       this.emit("protocol", {
@@ -1030,7 +1036,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           if (this.avatarDiscovery) {
             this.syncAvatars();
             if (this.capabilities.has("draft/metadata-2"))
-              this.sendRaw("METADATA " + p[0] + " SYNC");
+              this.background.add("avatar-room:"+fold(p[0]),()=>{if(this.joined.has(fold(p[0])))this.sendRaw("METADATA " + p[0] + " SYNC");});
           }
           this.refreshWho(p[0]);
         }
@@ -1299,8 +1305,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     }
     refreshWho(channel) {
       token(channel,'Sala');
-      this.whoRequests.add(channel,'*',true);
-      return this.sendRaw('WHO '+channel+(this.whox?' %tcuhnfar,152':''));
+      return this.background.add('who:'+fold(channel),()=>{if(this.background.enabled&&!this.joined.has(fold(channel)))return;this.whoRequests.add(channel,'*',true);this.sendRaw('WHO '+channel+(this.whox?' %tcuhnfar,152':''));});
     }
     request(command, target) {
       if (/^WHO /i.test(command))

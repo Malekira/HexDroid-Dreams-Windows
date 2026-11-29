@@ -570,7 +570,7 @@
         const scroll=el('div','scripts-table-scroll'),table=el('table','scripts-table'),head=el('thead'),header=el('tr'),rows=el('tbody');table.setAttribute('aria-label',title+' instalados');
         for(const label of ['Script','Activar','Editar','Ayuda','Eliminar']){const cell=el('th','',label);cell.scope='col';header.append(cell);}head.append(header);table.append(head,rows);scroll.append(table);group.append(scroll);
         for(const script of scripts){
-          const row=el('tr','script-card'+(compatible?' mirc-addon-row':'')),name=el('th','script-name',script.name);name.scope='row';row.append(name);
+          const row=el('tr','script-card'),name=el('th','script-name',script.name);name.scope='row';row.append(name);
           const cell=el('td'),enabled=el('input');enabled.type='checkbox';enabled.checked=!!script.enabled;enabled.setAttribute('aria-label','Activar '+script.name);
           enabled.onchange=async()=>{if(busy){enabled.checked=!enabled.checked;return;}enabled.disabled=true;try{await run(()=>call(compatible?'script.mirc.configure':'script.configure',{id:script.id,enabled:enabled.checked}));}finally{await show();}};cell.append(enabled);row.append(cell);
           for(const [label,action]of [['Editar',()=>window.openDreamsScriptEditor(script.id,compatible?'mirc':'hex')],['Ayuda',()=>window.openDreamsScriptHelp(script.id,compatible?'mirc':'hex')],['Eliminar',async()=>{await call(compatible?'script.mirc.remove':'script.remove',{id:script.id});await show();}]]){const td=el('td');button(label,action,td);row.append(td);}rows.append(row);

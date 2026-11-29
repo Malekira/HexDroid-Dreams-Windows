@@ -146,6 +146,7 @@ class SessionManager extends EventEmitter {
     }
   }
   beginStartup(s, client) {
+    client.background?.start();
     const commands=[...(s.profile.commands||[]),...(s.secrets.commands||[])];
     const targets=[...s.channels.values()];
     for(const line of commands){const m=/^\/?join\s+([^\s]+)/i.exec(line);if(m)targets.push(...m[1].split(','));}
@@ -180,6 +181,7 @@ class SessionManager extends EventEmitter {
     clearTimeout(s.retry);
     for (const t of s.timers) clearTimeout(t);
     s.timers.clear();
+    s.client?.background?.clear();
     s.client?.disconnect();
     this.emit("event", id, "status", {
       state: "disconnected",
