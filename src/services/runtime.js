@@ -106,6 +106,8 @@ class Runtime {
       send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),
       protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'tictactoe',data)
     });
+    this.mines=new (require('../games/minesweeper').Minesweeper)({client:id=>this.sessions.get(id),enabled:()=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.minesweeper(?:\s|$)/.test(s.source)),send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'minesweeper',data)});
+    this.scripts.on('changed',()=>this.mines?.prune());
     this.scripts.on('changed',()=>this.games?.prune());
     this.scriptConversations = new (require('./script-conversations').ScriptConversations)({emit:(...args)=>this.emit(...args),client:id=>this.sessions.get(id),enabled:id=>this.scripts.scripts.some(s=>s.id===id&&s.enabled),replay:(id,data)=>{if(this.getConfig().settings.historyEnabled)guardHistoryWrite(this,id,()=>{this.history.append(id,data);this.history.prune(this.getConfig().settings.historyDays);});this.writeTextLog(id,data);this.emit(id,"message",data);}});
     this.scripts.on("changed",()=>this.scriptConversations.clean());
@@ -241,12 +243,12 @@ class Runtime {
   async receive(id, type, data) {
     if(this.closed)return;
     this.roomSettings?.observe(id,type,data);
-    if(type==='ctcp'&&this.games?.receive(id,data))return;
-    if(type==='status'&&data.state==='disconnected')this.games?.disconnect(id);
-    if(type==='nick')this.games?.nickChange(id,data.old,data.nick,data.own);
-    if(type==='channel'&&data.action==='quit')this.games?.disconnect(id,data.nick);
+    if(type==='ctcp'&&(this.games?.receive(id,data)||this.mines?.receive(id,data)))return;
+    if(type==='status'&&data.state==='disconnected'){this.games?.disconnect(id);this.mines?.disconnect(id);}
+    if(type==='nick'){this.games?.nickChange(id,data.old,data.nick,data.own);this.mines?.nickChange(id,data.old,data.nick,data.own);}
+    if(type==='channel'&&data.action==='quit'){this.games?.disconnect(id,data.nick);this.mines?.disconnect(id,data.nick);}
     if(type==='script-raw'){
-      if(data.command==='401')this.games?.disconnect(id,data.params[1],'unavailable');
+      if(data.command==='401'){this.games?.disconnect(id,data.params[1],'unavailable');this.mines?.disconnect(id,data.params[1],'unavailable');}
       if(!this.sessions.get(id)?.startupPending)this.mirc?.event('RAW',{network:id,buffer:'*',code:data.command,nick:data.nick,text:data.params.join(' ')},data.params).catch(e=>this.emit(id,'problem',{text:'RAW mIRC: '+e.message}));return;
     }
     if(type==='startup-ready'){this.mirc?.event('CONNECT',{network:id,buffer:'*'}).catch(e=>this.emit(id,'problem',{text:e.message}));return;}
@@ -579,6 +581,7 @@ class Runtime {
     return material;
   }
   async scriptAction(action, fields) {
+    if(action.type==='game.minesweeper')return this.mines.open(fields.script,fields.network);
     if(action.type==='game.tictactoe')return this.games.open('builtin-tictactoe',fields.network,action.args?.[0]||'');
     const id = fields.network,
       target = fields.buffer;
@@ -686,6 +689,11 @@ class Runtime {
       client = this.sessions.get(id),
       target = data.target;
     switch (name) {
+      case 'game.minesweeper.invite':return this.mines.invite(data.owner,id,data.nick,data.level);
+      case 'game.minesweeper.accept':return this.mines.accept(data.owner,data.game);
+      case 'game.minesweeper.move':return this.mines.move(data.owner,data.game,data.action,data.cell);
+      case 'game.minesweeper.end':return this.mines.end(data.owner,data.game);
+      case 'game.minesweeper.rematch':return this.mines.rematch(data.owner,data.game);
       case 'game.tictactoe.open':return this.games.open('builtin-tictactoe',id);
       case 'game.tictactoe.solo':return this.games.solo(data.owner,id,data.level);
       case 'game.tictactoe.invite':return this.games.invite(data.owner,id,data.nick);
@@ -1464,6 +1472,7 @@ class Runtime {
   close() {
     if(this.closed)return;this.closed=true;
     clearInterval(this.awayTimer);clearInterval(this.trackerTimer);this.identityTracker?.close();
+    this.mines?.close();
     this.games?.close();
     this.roomSettings?.close();
     this.sessions.close();

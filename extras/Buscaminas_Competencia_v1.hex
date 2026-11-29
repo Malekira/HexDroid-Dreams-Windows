@@ -1,0 +1,7 @@
+; Buscaminas en competencia para HexDreams IRC 0.40.0-beta.11 o posterior.
+; /buscaminas abre el panel. Ambos jugadores deben importar y activar este addon.
+; Niveles: Facil 9x9/10 minas, Intermedio 16x16/40 y Dificil 30x16/99.
+; @menu Juegos | Buscaminas · Competencia | buscaminas
+alias buscaminas {
+ game.minesweeper
+}

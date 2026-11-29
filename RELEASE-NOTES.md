@@ -1,24 +1,11 @@
-# HexDreams IRC 0.40.0-beta.10 · Panel compacto y F11
+# HexDreams IRC 0.40.0-beta.11 · Buscaminas competitivo
 
-El topic reutiliza el selector de colores IRC de Nick completion. Ambas paletas
-usan el mismo componente compacto, horizontal y ajustado a los colores.
+Nuevo addon Buscaminas con niveles Fácil, Intermedio y Difícil. Cada participante tiene su propio tablero y ve en vivo las casillas abiertas y banderas del rival, sin revelar minas cubiertas. Gana quien termina primero o sobrevive cuando el rival pisa una mina.
 
-Panel de moderación: Topic, Modos de canal, Modos de usuario y Mis modos son
-secciones desplegables. Plegarlas conserva los borradores y las preferencias.
-Modos de canal tiene filas compactas y solo muestra modos editables; los modos
-del servidor siguen protegidos y se omiten del panel. Botones Aplicar por sección.
-Las X de las ventanas flotantes quedan centradas y alineadas a la derecha.
+Incluye invitaciones, aceptación, cuenta atrás, primer clic seguro, banderas, apertura de vecinos, revancha y cancelación sin victorias falsas por desconexión. Ventana movible y redimensionable, controles por teclado y botón Banderas. El protocolo privado se fragmenta y espacia para respetar los límites IRC; funciona con Anti-PV v87 activo.
 
-F11 entra y sale de pantalla completa nativa. En modo normal la barra de menús
-solo muestra el logo: HexDreams IRC permanece en la barra de título de Windows.
-En pantalla completa el nombre aparece junto al logo de la barra de menús.
+Ambos jugadores necesitan esta versión y el addon activo. Está incluido en Extras/Buscaminas_Competencia_v1.hex, junto con BUSCAMINAS-LEEME.md. Importarlo desde Scripts y abrir Juegos → Buscaminas · Competencia.
 
-Los avisos flotantes de menciones, NOTICE y Notify aparecen centrados abajo,
-con el formato compacto del aviso de Status, fondo azul y letras blancas.
-Borde amarillo para menciones/NOTICE y violeta para Notify. Desaparecen solos,
-no quitan el foco y son independientes de las notificaciones de Windows.
+Las opciones de Avisos del sistema y el filtrado de respuestas automáticas WHO/WHOX quedan para la siguiente actualización, ya autorizada.
 
-Se mantienen Ta-Te-Ti, sus tres niveles, los paneles compatibles, Anti-PV y el
-visor de logs de beta.9. Validación: motor, interfaz y cliente Electron. F11 nativo
-se comprueba en Windows porque Linux headless no tiene gestor de ventanas.
-La compilación vuelve a comprobar el portable Windows antes de publicarlo.
+Portable para Windows: extraer el ZIP y ejecutar HexDreamsIRC.exe. No necesita instalación.

@@ -4,7 +4,7 @@
  const call=async data=>{const r=await api.advanced('script.mirc.dialog',data);if(r?.error)throw Error(r.error);};
  const opts=c=>c.options.split(/[\s,]+/).filter(Boolean);
  function raise(root){
-  if(foreground>=2147483600){foreground=2147483100;for(const item of [...document.querySelectorAll('dialog.mirc-dialog,dialog.tictactoe-dialog')].sort((a,b)=>Number(a.style.zIndex)-Number(b.style.zIndex)))item.style.zIndex=String(++foreground);}
+  if(foreground>=2147483600){foreground=2147483100;for(const item of [...document.querySelectorAll('dialog.mirc-dialog,dialog.tictactoe-dialog,dialog.minesweeper-dialog')].sort((a,b)=>Number(a.style.zIndex)-Number(b.style.zIndex)))item.style.zIndex=String(++foreground);}
   root.style.zIndex=String(++foreground);
  }
  window.raiseDreamsAddonWindow=raise;
