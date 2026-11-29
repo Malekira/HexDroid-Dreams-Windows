@@ -124,10 +124,10 @@ async function run() {
     await expect(page.locator('#notify-list')).toContainText('Desconectado');
     await expect(page.getByRole('button',{name:'Notify Alice en línea',exact:true})).toHaveCount(0);
     await expect.poll(()=>app.evaluate(()=>global.__notifyBeeps)).toBe(1);
-    expect(await page.evaluate(()=>conversation(config.profiles[0].id,'*notify*').messages.some(m=>m.text.includes('Alice se desconectó')))).toBe(true);
+    expect(await page.evaluate(()=>conversation(config.profiles[0].id,'*notify*').messages.some(m=>m.text.includes('Alice (ident@host) se desconectó')))).toBe(true);
 
     await page.getByRole('button',{name:'Cerrar Notify',exact:true}).click();
-    await page.getByRole('button',{name:'Registro Notify *notify*',exact:true}).click();await expect(page.locator('#conversation-title')).toHaveText('Notify');await expect(page.locator('#message-input')).toBeDisabled();await expect(page.locator('#messages')).toContainText('Alice se desconectó');await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
+    await page.getByRole('button',{name:'Registro Notify *notify*',exact:true}).click();await expect(page.locator('#conversation-title')).toHaveText('Notify');await expect(page.locator('#message-input')).toBeDisabled();await expect(page.locator('#messages')).toContainText('Alice (ident@host) se desconectó');await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
 
     await page.getByRole('button',{name:'Notify: usuarios en línea',exact:true}).click();
     await page.locator('#notify-list .notify-row').filter({hasText:'Alice'}).getByRole('button',{name:'WHOIS',exact:true}).click();
