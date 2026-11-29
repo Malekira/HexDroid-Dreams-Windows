@@ -34,12 +34,13 @@ class Presence {
     this.client = client;
     this.names = normalizeNotify(names);
     this.privateNames=[];
-    this.states = new Map();this.identities=new Map();
+    this.states = new Map();this.identities=new Map();this.unknownHosts=new Set();
     this.aliases = new Map();
     this.pending = [];
     this.monitor = false;
     this.monitorLimit = Infinity;
     this.monitored = new Set();
+    this.hosts=new (require('./presence-hosts').PresenceHosts)(client,{learn:(nick,identity)=>this.remember(nick,identity),complete:(event,identity)=>{if(!(event.watched||[event.nick]).some(n=>this.names.some(w=>fold(w)===fold(n))))return;if(!identity?.host)this.client.emit('user-state',{nick:event.currentNick||event.newNick||event.nick,hostUnavailable:true});if(!event.initial&&!event.duplicate&&!event.renamed){const {type,...data}=event;this.client.emit('presence-notification',{...data,eventType:type,...(identity||{}),hostPending:false,notificationOnly:true,hostUnavailable:!identity?.host});}}});
   }
   trackedNames(){return [...new Map([...this.names,...this.privateNames].map(name=>[fold(name),name])).values()];}
   watchPrivates(names){
@@ -65,6 +66,8 @@ class Presence {
     for (const key of this.states.keys())
       if (!tracked.has(key)) this.states.delete(key);
     const currentTracked=new Set(this.trackedNames().map(n=>fold(this.aliases.get(fold(n))||n)));for(const key of this.identities.keys())if(!currentTracked.has(key))this.identities.delete(key);
+    for(const key of [...this.hosts.waiting.keys()])if(!currentTracked.has(key))this.hosts.forget(key);
+    for(const key of this.unknownHosts)if(!currentTracked.has(key))this.unknownHosts.delete(key);
     if (!this.client.ready || this.suspended) return;
     if (this.monitor) {
       this.client.sendRaw("MONITOR C");
@@ -108,15 +111,29 @@ class Presence {
     finally {this.polling=false;}
   }
   observe(line) {
+    this.hosts.observe(line);
     const m = /^ISON\s+(.+)$/i.exec(line.replace(/^@[^ ]+ /, ""));
     if (m) {
       if (this.pending.length >= 200) this.pending.shift();
       this.pending.push({ names: m[1].split(/ +/), time: Date.now(), background:this.polling===true });
     }
   }
+  observeIdentity(row){if(!this.trackedNames().some(n=>fold(this.aliases.get(fold(n))||n)===fold(row.nick)))return;const old=this.identities.get(fold(row.nick));if(old?.host===row.host&&old?.ident===(row.ident||'')&&!this.unknownHosts.has(fold(row.nick)))return;this.remember(row.nick,{host:row.host,ident:row.ident||'',source:row.source||'Datos recibidos'});}
+  remember(nick,identity){this.unknownHosts.delete(fold(nick));this.identities.set(fold(nick),identity);if(this.client.userStates){this.client.userStates.set(fold(nick),{...(this.client.userStates.get(fold(nick))||{}),...identity});this.client.emit('user-state',{nick,...identity});}this.hosts.resolve(nick,identity);}
+  known(nick){if(this.unknownHosts.has(fold(nick)))return {};const own=this.identities.get(fold(nick));if(own?.host)return own;const state=this.client.userStates?.get(fold(nick)),cached=this.client.identityCache?.rows?.get(fold(nick));const row=state?.host?state:cached?.host?cached:null;return row?{ident:row.ident||'',host:row.host,source:'Datos recibidos'}:{};}
+  announce(type,event,nick,lookup){
+    if(event.privateOnly||event.host){this.client.emit(type,event);return;}
+    if(!lookup||this.hosts.disabled){this.client.emit(type,{...event,hostUnavailable:true});return;}
+    const data={...event,time:event.time||new Date().toISOString()};
+    this.client.emit(type,{...data,hostPending:true});
+    this.hosts.defer(nick,{...data,type},lookup);
+  }
   update(nick, online, options = {}) {
-    const keyNick=fold(nick);if(options.mask){const match=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(options.mask);if(match){const identity={ident:match[1],host:match[2],source:options.source||'MONITOR'};this.identities.set(keyNick,identity);if(this.client.userStates){const old=this.client.userStates.get(keyNick)||{};this.client.userStates.set(keyNick,{...old,...identity});this.client.emit('user-state',{nick,...identity});}}}
-    const identity=this.identities.get(keyNick)||{};
+    const keyNick=fold(nick),before=this.trackedNames().filter(n=>fold(this.aliases.get(fold(n))||n)===keyNick);
+    if(online&&!/^[^!\s]+![^@\s]+@[^\s,]+$/.test(options.mask||'')&&before.length&&!before.some(n=>this.states.get(fold(n))===true)){this.unknownHosts.add(keyNick);this.identities.delete(keyNick);}
+    if(options.mask){const match=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(options.mask);if(match){const identity={ident:match[1],host:match[2],source:options.source||'MONITOR'};this.remember(nick,identity);}}
+    if(!online)this.hosts.cancel(nick);
+    const identity=this.known(nick);
     const names = this.trackedNames().filter(
       (n) => fold(this.aliases.get(fold(n)) || n) === fold(nick),
     );
@@ -128,7 +145,7 @@ class Presence {
       if (!initial && this.states.get(key) === online) continue;
       this.states.set(key, online);
       const currentNick = this.aliases.get(key) || name;
-      this.client.emit("presence", {
+      this.announce("presence", {
         nick: name,...identity,
         online,
         initial:initial&&!(options.observed&&this.privateNames.some(n=>fold(n)===key)),
@@ -136,7 +153,7 @@ class Presence {
         ...(currentNick !== name ? { currentNick } : {}),
         ...(options.renamed ? { renamed: true } : {}),
         ...(emitted++ ? { duplicate: true } : {}),
-      });
+      },currentNick,online);
       if (!online && this.aliases.has(key)) {
         this.aliases.delete(key);
         reset = true;
@@ -146,14 +163,14 @@ class Presence {
   }
   handle(m) {
     if(this.suspended)return;
-    let routine=["730","731","732","733"].includes(m.command);
+    let routine=this.hosts.handle(m)||["730","731","732","733"].includes(m.command);
     const p = m.params,
       c = this.client;
     if (m.command === "JOIN") this.update(m.nick, true,{observed:true,mask:m.prefix,source:'JOIN'});
     if (m.command === "QUIT") this.update(m.nick, false,{observed:true,mask:m.prefix,source:'QUIT'});
     if (m.command === "NICK" && m.nick !== p[0]) {
       const mask=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(m.prefix||'');
-      const identity=mask?{ident:mask[1],host:mask[2],source:'NICK'}:this.identities.get(fold(m.nick));if(identity){this.identities.delete(fold(m.nick));this.identities.set(fold(p[0]),identity);}
+      const identity=mask?{ident:mask[1],host:mask[2],source:'NICK'}:this.known(m.nick);if(identity?.host){this.hosts.resolve(m.nick,identity);this.unknownHosts.delete(fold(p[0]));this.identities.delete(fold(m.nick));this.identities.set(fold(p[0]),identity);}else{this.hosts.cancel(m.nick);this.unknownHosts.add(fold(p[0]));}
       const matches = this.trackedNames().filter(
         (n) => fold(this.aliases.get(fold(n)) || n) === fold(m.nick),
       );
@@ -163,20 +180,19 @@ class Presence {
         this.states.set(key, true);
       }
       if (matches.length)
-        this.client.emit("presence-nick", {
+        this.announce("presence-nick", {
           nick: matches[0],
           watched: matches,privateOnly:matches.every(name=>!this.names.some(n=>fold(n)===fold(name))),
           ...(identity||{}),old: m.nick,
           newNick: p[0],
           online: true,
-        });
+        },p[0],true);
       if (matches.length && this.monitor && this.client.ready)
         this.configure(this.names);
       this.update(p[0], true, { renamed: matches.length > 0 });
     }
     if(m.command==='CHGHOST'&&p[0]&&p[1]&&this.trackedNames().some(n=>fold(this.aliases.get(fold(n))||n)===fold(m.nick))){
-      const identity={ident:p[0],host:p[1],source:'CHGHOST'};this.identities.set(fold(m.nick),identity);
-      if(this.client.userStates){this.client.userStates.set(fold(m.nick),{...(this.client.userStates.get(fold(m.nick))||{}),...identity});this.client.emit('user-state',{nick:m.nick,...identity});}
+      const identity={ident:p[0],host:p[1],source:'CHGHOST'};this.remember(m.nick,identity);
     }
     if (m.command === "303") {
       const request = this.pending.shift();
@@ -220,8 +236,9 @@ class Presence {
   }
   stop() {
     clearInterval(this.timer);
+    this.hosts.stop();
     this.pending = [];
-    this.states.clear();this.identities.clear();this.lastRecoveryAt=0;this.privateNames=[];this.needsPrivatePoll=false;
+    this.states.clear();this.identities.clear();this.unknownHosts.clear();this.lastRecoveryAt=0;this.privateNames=[];this.needsPrivatePoll=false;
     this.aliases.clear();
   }
 }

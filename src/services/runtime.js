@@ -242,6 +242,7 @@ class Runtime {
   enqueue(id,type,data){if(this.closed)return;if(type==='delivery'){this.emit(id,type,data);return;}const previous=this.queues.get(id)||Promise.resolve(),next=previous.then(()=>this.receive(id,type,data)).catch(e=>this.emit(id,'problem',{text:e.message}));this.queues.set(id,next);}
   async receive(id, type, data) {
     if(this.closed)return;
+    if(type==='presence-notification'){if(!['presence','presence-nick'].includes(data.eventType))return;type=data.eventType;}
     this.roomSettings?.observe(id,type,data);
     if(type==='ctcp'&&(this.games?.receive(id,data)||this.mines?.receive(id,data)))return;
     if(type==='status'&&data.state==='disconnected'){this.games?.disconnect(id);this.mines?.disconnect(id);}
@@ -291,18 +292,20 @@ class Runtime {
         JSON.stringify(this.sts),
       );
     }
+    if((type==='presence'||type==='presence-nick')&&data.hostPending){this.emit(id,type,data);return;}
     if(type==='presence'||type==='presence-nick'){const feed=require('./notify-feed').entry(this.getConfig(),id,type,data);if(feed)this.emit(id,'notify-log',feed);}
     if((type==='presence'||type==='presence-nick')&&!data.privateOnly&&!data.initial&&!data.duplicate&&!(type==='presence'&&data.renamed)){
       const s=this.getConfig().settings,renamed=type==='presence-nick',kind=renamed?'nick':data.online?'online':'offline';
       if(!(s.mutedUsers?.[id]||[]).some(n=>[data.nick,data.old,data.newNick].some(name=>name&&require('../irc').fold(n)===require('../irc').fold(name)))){
         const text=renamed?data.old+' → '+data.newNick:data.nick+(data.online?' se conectó':' se desconectó'),name=this.getConfig().profiles?.find(p=>p.id===id)?.name||id;
-        if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Notify · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
+        if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Notify · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,hostUnavailable:data.hostUnavailable,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
         if(s.notifications!==false&&s.notifyPresence!==false&&(renamed?s.notifyNickChanges!==false:data.online||s.notifyPresenceOffline!==false)){
           if(s.notifyPresenceSound!==false)this.electron.shell.beep();
-          if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(renamed?'Cambio de nick':name),body:text+(data.host?' · '+(data.ident?data.ident+'@':'')+data.host:''),silent:true});n.show();}
+          if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(renamed?'Cambio de nick':name),body:text+(data.host?' · '+(data.ident?data.ident+'@':'')+data.host:data.hostUnavailable?' · Host no facilitado por la red':''),silent:true});n.show();}
         }
       }
     }
+    if(data.notificationOnly&&(type==='presence'||type==='presence-nick'))return;
     if (type === "message") {
       if (
         !data.own &&
@@ -475,7 +478,7 @@ class Runtime {
     const game=/^\/tateti(?: +([^\s]+))? *$/i.exec(text);if(game)return this.games.open('builtin-tictactoe',id,game[1]||'');
     if(String(target).startsWith('*addon-'))throw Error('Ventana local de solo lectura.');
     if(target==='*notify*'||target==='*notices*')throw new Error('Esta es una ventana local de solo lectura.');
-    if(target==='*consultas*'&&!text.startsWith('/'))throw new Error('Usa /whois nick o /who nick en la conversación de consultas.');
+    if(target==='*consultas*'&&!text.startsWith('/'))throw new Error('Usa un comando IRC, por ejemplo /whois nick o /time, en Comandos.');
     const ignore = /^\/(ignore|unignore) +([^\s,]+)$/i.exec(text);
     if (ignore) {
       const cfg = structuredClone(this.getConfig());

@@ -40,6 +40,9 @@ jobs:
       - name: Test system alerts and automatic WHO
         run: node scripts/smoke-system-alerts-desktop.js
         timeout-minutes: 2
+      - name: Test Notify host recovery and server commands
+        run: node scripts/smoke-notify-hosts-desktop.js
+        timeout-minutes: 2
       - name: Test private control v89 and pending toolbar
         run: node scripts/smoke-pv89-desktop.js
         timeout-minutes: 2
@@ -116,6 +119,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-system-alerts-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged Notify host recovery and server commands
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-notify-hosts-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test packaged private control v89 and pending toolbar
         timeout-minutes: 2

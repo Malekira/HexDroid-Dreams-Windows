@@ -62,6 +62,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       );
       this.ownAvatarTemplate =
         profile.ownAvatarTemplate || this.profile.photoUrl;
+      this.commandReplies=new (require('./command-replies').CommandReplies)();
       this.pendingWhois = new Map();
       this.whoRequests = new (require("./who-requests").WhoRequests)();
       this.identityCache = new (require("./identity-cache").IdentityCache)();
@@ -143,6 +144,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.avatarSubscribed = false;
       this.userStates.clear();
       this.whoRequests.clear();
+      this.commandReplies.clear();
       this.pendingWho=null;
       this.identityCache.rows.clear();
       this.open().catch((e) => this.fail(e.message));
@@ -594,10 +596,11 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if(this.startupPending&&["403","405","471","473","474","475","476","477","489"].includes(c))this.emit("startup-room-failed",{target:p[1]});
       const ownNickChange = c === "NICK" && fold(m.nick) === fold(this.nick);
       const routinePresence=this.presence.handle(m);
+      if(['353','366','761'].includes(c)){const target=this.commandReplies.reply(m);if(target)super.emit('server',{target,code:c,text:p.slice(1).join(' '),time:m.tags.time});}
       if(["463","464","465","466"].includes(c)){this.fail(p.slice(1).join(" ")||"El servidor rechazó la conexión ("+c+").",c);return;}
       if(c==="NOTICE"&&!(m.prefix||"").includes("!")&&/\b(?:[zgk]-?line[ds]?|bann?ed|closing link|connection (?:denied|refused))\b/i.test(p.at(-1)||""))this.reportConnectionError(p.at(-1),{code:c,fatal:false});
       if(!this.ready&&/^[45]\d\d$/.test(c)&&c!=="422")this.reportConnectionError(p.slice(1).join(" "),{code:c,fatal:false});
-      const identityObservation=require('./identity-observation').decode(m);if(identityObservation){const observation={...identityObservation,own:fold(identityObservation.nick)===fold(this.nick)};this.identityCache.observe(observation);this.emit('identity-observation',observation);}
+      const identityObservation=require('./identity-observation').decode(m);if(identityObservation){const observation={...identityObservation,own:fold(identityObservation.nick)===fold(this.nick)};this.identityCache.observe(observation);if(observation.kind==='seen'&&observation.host)this.presence.observeIdentity(observation);this.emit('identity-observation',observation);}
       // Dialog addons need $address for a new private sender even without shared rooms.
       // Reuse the actual IRC prefix in the session cache; do not issue WHO/WHOIS.
       if(c==='PRIVMSG'||c==='NOTICE'){
@@ -1037,6 +1040,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     }
     emit(type, data, ...rest) {
       const m = this.currentMessage;
+      if(type==='problem'&&m){const target=this.commandReplies.reply(m);if(target){type='server';data={text:String(data),error:true,target};}}
       if (
         type === "problem" &&
         m &&
@@ -1050,7 +1054,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           ...(this.currentPresenceRoutine?{routinePresence:true}:{}),
           ...data,
           code: /^\d{3}$/.test(m.command) ? m.command : "",
-          target: this.labels.get(m.tags.label)?.target,
+          target: this.labels.get(m.tags.label)?.target||data.target,
           whois: !!this.pendingWhois.get(fold(m.params[1] || "")),
         };
       if (type === "message" && m) {
@@ -1131,7 +1135,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             Date.now() - this.pendingWho.time < 30000
               ? this.pendingWho.target
               : null) ||
-            "*",
+            data.target || "*",
           time: m.tags.time,
         };
         if (/^4|^5/.test(m.command) && context?.clientId)
@@ -1147,6 +1151,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         data={...data,text:data.text+ (timing.idle?' · Inactividad: '+timing.idle:'')+(timing.connectedAt?' · Conectado desde: '+timing.connectedAt+' · Tiempo conectado: '+timing.connectedFor:'')};
       }
       if(type==='server'&&m){const who=this.whoRequests.reply(m,this.batches);if(who)data={...data,...who};}
+      if(type==='server'&&m&&(!this.currentPresenceRoutine||['732','733','734'].includes(m.command))){const target=this.commandReplies.reply(m);if(target&&(!data.target||data.target==='*'))data={...data,target,routinePresence:false};}
       if (type === "server" && m && m.command === "318")
         this.pendingWhois.delete(fold(m.params[1] || ""));
       return super.emit(type, data, ...rest);
@@ -1308,7 +1313,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       }
       if (!this.capabilities.has("labeled-response")){
         const who=/^WHO\s+(\S+)/i.exec(command);if(who)this.whoRequests.add(who[1],target);
-        return this.sendRaw(command);
+        const result=this.sendRaw(command);this.commandReplies.add(command,target);return result;
       }
       const label = crypto.randomUUID();
       const who=/^WHO\s+(\S+)/i.exec(command);if(who)this.whoRequests.add(who[1],target,false,label);
@@ -1316,6 +1321,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if (this.labels.size > 200)
         this.labels.delete(this.labels.keys().next().value);
       this.sendTagged(command, { label });
+      this.commandReplies.add(command,target);
     }
     requestHistory(target, limit = 100, before) {
       token(target, "Canal");

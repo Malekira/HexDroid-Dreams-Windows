@@ -65,7 +65,7 @@
       b = el(
         "button",
         kind === "private" ? "conversation-name" : "tree-name",
-        c.kind === "server" ? "Status" : c.kind === "queries" ? "WHOIS / WHO" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name,
+        c.kind === "server" ? "Status" : c.kind === "queries" ? "Comandos" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name,
       );
     b.type = "button";
     b.setAttribute(
@@ -77,7 +77,7 @@
           : "Consulta ") + c.name,
     );
     b.replaceChildren(
-      el("span", "tree-label", c.kind === "server" ? "Status" : c.kind === "queries" ? "WHOIS / WHO" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name),
+      el("span", "tree-label", c.kind === "server" ? "Status" : c.kind === "queries" ? "Comandos" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name),
     );
     row.dataset.conversationSection = DreamsConversationGroups.section(c);
     row.dataset.target = fold(c.name);

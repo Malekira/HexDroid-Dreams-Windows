@@ -162,7 +162,7 @@
     for(const person of people){
       const {nick,online}=person,target=person.currentNick;
       const row=el('div','notify-row');
-      const status=(online===true?'En línea':online===false?'Desconectado':'Sin confirmar')+' · '+(profile(person.list)?.name||'Todas')+(online?' · '+person.networkName+' ('+person.host+')'+(person.userHost?' · '+(person.ident?person.ident+'@':'')+person.userHost:' · Host no facilitado'):'');
+      const status=(online===true?'En línea':online===false?'Desconectado':'Sin confirmar')+' · '+(profile(person.list)?.name||'Todas')+(online?' · '+person.networkName+' ('+person.host+')'+(person.userHost?' · '+(person.ident?person.ident+'@':'')+person.userHost:person.hostPending?' · Recuperando host…':' · Host no facilitado'):'');
       const name = el(
           "button",
           "notify-profile-name",
@@ -293,16 +293,16 @@
   if (api.advanced)
     api.onEvent((event) => {
       if(event.privateOnly&&(event.type==="presence"||event.type==="presence-nick"))return;
-      if(event.type==='user-state'&&event.host){
+      if(event.type==='user-state'&&(event.host||event.hostUnavailable)){
         const p=profile(event.id);let changed=false;
-        if(p)for(const row of NotifyPolicy.entries(config).filter(r=>NotifyPolicy.applies(config,r,p))){const current=(currentNicks.get(event.id)||{})[fold(row.nick)]||row.nick;if(fold(current)!==fold(event.nick))continue;const key=event.id+'\0'+fold(row.nick),old=identities.get(key);if(old?.userHost===event.host&&old?.ident===(event.ident||old?.ident||''))continue;identities.set(key,{userHost:event.host,ident:event.ident||old?.ident||''});changed=true;}
+        if(p)for(const row of NotifyPolicy.entries(config).filter(r=>NotifyPolicy.applies(config,r,p))){const current=(currentNicks.get(event.id)||{})[fold(row.nick)]||row.nick;if(fold(current)!==fold(event.nick))continue;const key=event.id+'\0'+fold(row.nick),old=identities.get(key);if(event.hostUnavailable){identities.set(key,{hostUnavailable:true});changed=true;continue;}if(old?.userHost===event.host&&old?.ident===(event.ident||old?.ident||''))continue;identities.set(key,{userHost:event.host,ident:event.ident||old?.ident||''});changed=true;}
         if(changed){window.renderDreamsNotify?.();if(dialog.open)renderList();}
       }
       if (event.type === "presence-nick") {
         const names = currentNicks.get(event.id) || {},
           state = states.get(event.id) || {};
         for (const watched of event.watched || [event.nick]) {
-          if(event.host)identities.set(event.id+'\0'+fold(watched),{userHost:event.host,ident:event.ident});
+          if(event.host)identities.set(event.id+'\0'+fold(watched),{userHost:event.host,ident:event.ident});else if(event.hostPending)identities.set(event.id+'\0'+fold(watched),{hostPending:true});
           names[fold(watched)] = event.newNick;
           state[fold(watched)] = true;
         }
@@ -314,6 +314,7 @@
         window.renderDreamsNotify?.();
         if (dialog.open) renderList();
       }
+      if(event.type==='presence'&&event.online&&(event.hostPending||event.hostUnavailable))identities.set(event.id+'\0'+fold(event.nick),{hostPending:event.hostPending===true});
       if(event.type==='presence'&&event.host)identities.set(event.id+'\0'+fold(event.nick),{userHost:event.host,ident:event.ident});
       if (event.type === "presence") {
         const names = currentNicks.get(event.id) || {};
@@ -327,7 +328,7 @@
         window.renderDreamsNotify?.();
         if (dialog.open) renderList();
       }
-      if(event.type==='presence-alert'&&config.settings.systemAlerts!==false&&(event.newNick?config.settings.popupNotifyNick!==false:event.online===false?config.settings.popupNotifyOffline!==false:config.settings.popupNotifyOnline!==false)){const address=event.host?' · '+(event.ident?event.ident+'@':'')+event.host:'';if(window.showDreamsPopup)window.showDreamsPopup(event.text+address,'notify',()=>window.openDreamsUser?.(event.id,event.newNick||event.nick));else notify(event.text+address);}
+      if(event.type==='presence-alert'&&config.settings.systemAlerts!==false&&(event.newNick?config.settings.popupNotifyNick!==false:event.online===false?config.settings.popupNotifyOffline!==false:config.settings.popupNotifyOnline!==false)){const address=event.host?' · '+(event.ident?event.ident+'@':'')+event.host:event.hostUnavailable?' · Host no facilitado por la red':'';if(window.showDreamsPopup)window.showDreamsPopup(event.text+address,'notify',()=>window.openDreamsUser?.(event.id,event.newNick||event.nick));else notify(event.text+address);}
       if (event.type === "status" && event.state === "disconnected") {
         currentNicks.delete(event.id);
         states.delete(event.id);

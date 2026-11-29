@@ -73,7 +73,7 @@ test("Room activity speeds up presence changes without treating PART as a discon
 test('Notify follows observed nickname changes without false disconnects and resumes the saved nick after QUIT',()=>{
  const f=fixture();f.p.setMonitor(true);f.p.update('Alice',true);f.events.length=0;
  f.p.handle({command:'NICK',nick:'Alice',params:['Zeta']});f.p.handle({command:'731',params:['Me','Alice']});
- assert.deepEqual(f.p.snapshot(),[{nick:'Alice',currentNick:'Zeta',online:true}]);assert.equal(f.events.length,1);assert.equal(f.events[0].type,'presence-nick');assert.equal(f.events[0].old,'Alice');assert.equal(f.events[0].newNick,'Zeta');assert.ok(f.wire.includes('MONITOR + Zeta'));
+ assert.deepEqual(f.p.snapshot(),[{nick:'Alice',currentNick:'Zeta',online:true}]);assert.equal(f.events.filter(e=>e.type==='presence-nick').length,1);assert.equal(f.events.find(e=>e.type==='presence-nick').old,'Alice');assert.equal(f.events.find(e=>e.type==='presence-nick').newNick,'Zeta');assert.ok(f.wire.includes('MONITOR + Zeta'));
  f.p.handle({command:'NICK',nick:'Zeta',params:['Beta']});assert.equal(f.p.snapshot()[0].currentNick,'Beta');
  f.p.handle({command:'QUIT',nick:'Beta',params:['bye']});assert.deepEqual(f.p.snapshot(),[{nick:'Alice',online:false}]);assert.equal(f.events.at(-1).online,false);assert.equal(f.wire.at(-1),'MONITOR + Alice');f.p.stop();
 });
@@ -83,7 +83,7 @@ test('An old ISON response cannot mark a watched user offline after an observed 
 test('A nickname change onto another watched name updates both entries and subsequent renames emit one alert',()=>{
  const f=fixture(['Alice','Bob']);f.p.update('Alice',true);f.p.update('Bob',false);f.events.length=0;
  f.p.handle({command:'NICK',nick:'Alice',params:['Bob']});assert.ok(f.p.snapshot().every(p=>p.online));assert.equal(f.events.filter(e=>e.type==='presence-nick').length,1);assert.ok(f.events.filter(e=>e.type==='presence').every(e=>e.renamed));
- f.events.length=0;f.p.handle({command:'NICK',nick:'Bob',params:['Carol']});assert.deepEqual(f.p.snapshot().map(p=>p.currentNick),['Carol','Carol']);assert.equal(f.events.filter(e=>e.type==='presence-nick').length,1);assert.deepEqual(f.events[0].watched,['Alice','Bob']);
+ f.events.length=0;f.p.handle({command:'NICK',nick:'Bob',params:['Carol']});assert.deepEqual(f.p.snapshot().map(p=>p.currentNick),['Carol','Carol']);assert.equal(f.events.filter(e=>e.type==='presence-nick').length,1);assert.deepEqual(f.events.find(e=>e.type==='presence-nick').watched,['Alice','Bob']);
  f.p.handle({command:'QUIT',nick:'Carol',params:['bye']});assert.deepEqual(f.p.snapshot(),[{nick:'Alice',online:false},{nick:'Bob',online:false}]);assert.equal(f.events.filter(e=>e.type==='presence'&&!e.duplicate).length,1);f.p.stop();
 });
 test('Open private watchers use MONITOR without becoming permanent Notify entries and are removed on close',()=>{const f=fixture([]);f.p.setMonitor(true);f.p.watchPrivates(['Alice']);assert.ok(f.wire.includes('MONITOR + Alice'));assert.deepEqual(f.p.snapshot(),[]);f.p.handle({command:'730',params:['Me','Alice!u@h']});f.p.handle({command:'731',params:['Me','Alice']});f.p.handle({command:'730',params:['Me','Alice!u@h']});assert.deepEqual(f.events.filter(e=>e.type==='presence').map(e=>[e.online,e.initial,e.privateOnly]),[[true,true,true],[false,false,true],[true,false,true]]);f.p.watchPrivates([]);assert.equal(f.p.states.size,0);assert.equal(f.p.privateNames.length,0);f.p.stop();});

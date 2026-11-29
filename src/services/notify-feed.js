@@ -2,7 +2,7 @@
 function entry(config,id,type,data){
  if(config.settings.notifyPrivateLog!==true||data.privateOnly||data.initial||data.duplicate)return null;
  const profile=config.profiles?.find(p=>p.id===id);if(!profile)return null;
- const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':'';
+ const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no facilitado por la red)':'';
  let text;
  if(type==='presence'&&!data.renamed&&typeof data.online==='boolean')text=(data.currentNick||data.nick)+address+(data.online?' se conectó':' se desconectó');
  else if(type==='presence-nick'&&data.old&&data.newNick&&data.old!==data.newNick)text=data.old+' → '+data.newNick+address+' cambió de nick';

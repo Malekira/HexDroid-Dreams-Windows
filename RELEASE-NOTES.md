@@ -1,11 +1,11 @@
-# HexDreams IRC 0.40.0-beta.16 · Control de privados v89
+# HexDreams IRC 0.40.0-beta.17 · Comandos y host de Notify
 
-El addon Control_Privados_mIRC_v89.mrc añade PV pendientes al menú Scripts y un botón PV (n) junto a Red. El contador se actualiza al recibir o resolver solicitudes, sin contar varias veces los mensajes de un mismo pendiente. Desactivar el addon retira el botón.
+La ventana WHOIS / WHO ahora se llama Comandos. Reúne las respuestas de consultas manuales al servidor, como WHO, WHOIS, WHOWAS, TIME, VERSION, USERHOST y otras, incluidos sus errores. Los mensajes de Nick, Chan y Memo conservan su destino separado. Se mantienen los historiales existentes.
 
-La ventana de pendientes se cierra al quedar vacía. Conserva remitente, vista previa y los botones Aceptar, Ignorar, Rechazar, Autoaceptar y Configuracion. La lista de autoaceptados pasa únicamente a PV Config, en un bloque compacto.
+Notify recupera el host/vhost mediante USERHOST cuando MONITOR o ISON no lo entregan, reutilizando también los datos actuales recibidos del servidor. Las consultas se limitan a un nick por segundo, después de la secuencia de inicio, sin WHOIS ni bloqueo del chat. Los eventos de entrada, salida y cambio de nick incluyen el host conocido; la barra lateral conserva solo nick y red.
 
-El programa incorpora el soporte mínimo del botón de barra declarado por el addon. Los demás scripts y funciones se mantienen.
+Si el servidor no facilita el host o el usuario ya salió antes de obtenerlo, se indica expresamente. No es posible descubrir una IP real que el servidor oculta ni completar retroactivamente eventos antiguos sin datos.
 
-Para conservar autoaceptados y mensajes personalizados: actualizar el addon existente desde Editar → Abrir archivo… → Guardar en la aplicación. Resolver las solicitudes actuales antes de recargar. No eliminar la instalación anterior. Archivo e instrucciones incluidos en Extras y disponibles como descargas separadas.
+Se mantienen el addon Control Privados v89 y los juegos de la versión anterior.
 
 Portable para Windows: extraer el ZIP y ejecutar HexDreamsIRC.exe. No necesita instalación.

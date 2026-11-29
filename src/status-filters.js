@@ -20,7 +20,7 @@
     notices: { label: "Avisos", items: { notices: "NOTICE" } },
     commands: {
       label: "Respuestas a comandos IRC",
-      items: { commands: "Respuestas numéricas", queries: "WHOIS / WHO" },
+      items: { commands: "Respuestas numéricas", queries: "Comandos" },
     },
     channels: {
       label: "Actividad de canales",

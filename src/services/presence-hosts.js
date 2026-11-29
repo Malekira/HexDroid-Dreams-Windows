@@ -1,0 +1,21 @@
+'use strict';
+const fold=s=>String(s||'').toLowerCase().replace(/[\[\]\\^]/g,c=>({'[':'{',']':'}','\\':'|','^':'~'})[c]);
+// USERHOST has no request token. Track all outgoing requests (including manual
+// ones) and allow only one background batch in flight. Never block IRC events.
+class PresenceHosts{
+ constructor(client,{complete,learn,delay=1000,timeout=5000}={}){Object.assign(this,{client,complete,learn,delay,timeout});this.sequence=0;this.waiting=new Map();this.requests=[];this.disabled=false;this.active=null;}
+ defer(nick,event,lookup){if(typeof nick!=='string'||Buffer.byteLength(nick)>80||/^[#&+!~@%]|[\s,:\x00-\x1f]/.test(nick)){this.complete(event,null);return;}const key=fold(nick);let row=this.waiting.get(key);if(!row){if(this.waiting.size>=2000){this.complete(event,null);return;}row={nick,events:[],lookup,token:++this.sequence};this.waiting.set(key,row);}row.lookup ||= lookup;if(row.events.length>=20)this.complete(row.events.shift(),null);row.events.push(event);if(!row.lookup){this.finish(key,null);return;}this.schedule();}
+ schedule(){if(this.timer||this.active||!this.waiting.size||this.disabled)return;this.timer=setTimeout(()=>{this.timer=null;this.flush();},this.delay);this.timer.unref?.();}
+ flush(){if(this.active)return;if(!this.client.ready||this.client.closed||this.client.startupPending||this.client.presence?.suspended){this.schedule();return;}const rows=[...this.waiting.values()].filter(r=>r.lookup).sort((a,b)=>Number(b.events.some(e=>!e.initial))-Number(a.events.some(e=>!e.initial))).slice(0,1);if(!rows.length)return;this.active=new Map(rows.map(r=>[fold(r.nick),r.token]));this.sending=true;try{this.client.sendRaw('USERHOST '+rows.map(r=>r.nick).join(' '));}catch{this.fail();return;}finally{this.sending=false;}if(this.active){this.expiry=setTimeout(()=>this.fail(),this.timeout);this.expiry.unref?.();}}
+ observe(line){const match=/^(?:@([^ ]+) )?USERHOST\s+(.+)$/i.exec(line);if(!match)return;const label=/(?:^|;)label=([^;]+)/.exec(match[1]||'')?.[1]||'';this.requests.push({names:match[2].split(/ +/).map(fold),background:this.sending===true,label,tokens:this.sending?new Map(this.active):null});if(this.requests.length>200)this.requests.shift();}
+ handle(m){if(m.command==='421'&&String(m.params[1]).toUpperCase()==='USERHOST'&&this.active){this.fail();return true;}if(m.command!=='302')return false;const label=m.tags?.label||(m.tags?.batch&&this.client.batches?.get(m.tags.batch)?.label)||'',names=String(m.params.at(-1)||'').split(/ +/).filter(Boolean).map(t=>fold(t.split('=')[0].replace(/\*$/,''))),matches=r=>!r.label&&names.length&&names.every(n=>r.names.includes(n));let at=label?this.requests.findIndex(r=>r.label===label):this.requests.findIndex(r=>!r.expired&&matches(r));if(at<0&&!label)at=this.requests.findIndex(matches);if(at<0&&!label)at=this.requests.findIndex(r=>!r.label&&!r.expired);if(at<0&&!label)at=this.requests.findIndex(r=>!r.label);if(at<0)return false;const request=this.requests.splice(at,1)[0];if(!request.background)return false;const found=new Map();for(const token of String(m.params.at(-1)||'').split(/ +/)){const p=/^([^=\s*]+)\*?=[+-]([^@\s]+)@([^\s,]+)$/.exec(token);if(p&&request.names.includes(fold(p[1])))found.set(fold(p[1]),{ident:p[2],host:p[3],source:'USERHOST'});}
+  clearTimeout(this.expiry);this.expiry=null;this.active=null;for(const key of request.names){if(this.waiting.get(key)?.token!==request.tokens?.get(key))continue;const identity=found.get(key);if(identity)this.learn(key,identity);this.finish(key,identity||null);}this.schedule();return true;
+ }
+ finish(key,identity){const row=this.waiting.get(key);if(!row)return;this.waiting.delete(key);for(const event of row.events)this.complete(event,identity);}
+ forget(nick){this.waiting.delete(fold(nick));}
+ cancel(nick){this.finish(fold(nick),null);}
+ resolve(nick,identity){this.finish(fold(nick),identity);}
+ fail(){for(const r of this.requests)if(r.background)r.expired=true;clearTimeout(this.expiry);clearTimeout(this.timer);this.expiry=this.timer=null;this.active=null;this.disabled=true;for(const key of [...this.waiting.keys()])this.finish(key,null);}
+ stop(){clearTimeout(this.expiry);clearTimeout(this.timer);this.expiry=this.timer=null;this.active=null;this.disabled=false;this.waiting.clear();this.requests=[];}
+}
+module.exports={PresenceHosts};

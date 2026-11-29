@@ -28,6 +28,12 @@ function executeInput(client, target, text, emit = () => {}) {
   const split = text.indexOf(" "),
     command = (split < 0 ? text.slice(1) : text.slice(1, split)).toLowerCase(),
     args = split < 0 ? "" : text.slice(split + 1).trim();
+  const serverRequest=(line,options)=>{
+    if(require('./service-targets').isService(line.replace(/^@[^ ]+ /,'').split(' ')[0])){client.sendRaw(line,options);return;}
+    if(options!==undefined){client.sendRaw(line,options);client.commandReplies?.add(line,'*consultas*');}
+    else if(typeof client.request==='function')client.request(line,'*consultas*');else client.sendRaw(line);
+    emit('query',{target:'*consultas*'});
+  };
   const channel = () => {
     token(target, "Sala");
     if (!/^[#&+!]/.test(target))
@@ -168,11 +174,11 @@ function executeInput(client, target, text, emit = () => {}) {
       "wallops",
     ].includes(command)
   )
-    client.sendRaw(command.toUpperCase() + (args ? " " + args : ""));
+    serverRequest(command.toUpperCase() + (args ? " " + args : ""));
   else if (command === "quit") client.disconnect();
   else if (command === "raw" || command === "quote") {
     if (!args) throw new Error("Introduce un comando IRC.");
-    client.sendRaw(args, { statusCommand: statusRaw });
+    if(/^(?:PRIVMSG|NOTICE|TAGMSG)\s/i.test(args))client.sendRaw(args,{statusCommand:statusRaw});else serverRequest(args,{statusCommand:statusRaw});
   } else if (
     [
       "list",
@@ -185,7 +191,7 @@ function executeInput(client, target, text, emit = () => {}) {
       "back",
     ].includes(command)
   )
-    client.sendRaw(
+    serverRequest(
       command === "back"
         ? "AWAY"
         : command === "away"
@@ -193,7 +199,7 @@ function executeInput(client, target, text, emit = () => {}) {
           : command.toUpperCase() + (args ? " " + args : ""),
     );
   else if (/^[a-z][a-z0-9_-]*$/.test(command))
-    client.sendRaw(command.toUpperCase() + (args ? " " + args : ""));
+    serverRequest(command.toUpperCase() + (args ? " " + args : ""));
   else throw new Error("Nombre de comando IRC no válido.");
 }
 module.exports = { executeInput };
