@@ -28,7 +28,7 @@ async function run(){
   const imported=await page.evaluate(()=>window.dreams.advanced('script.mirc.import'));expect(imported.error).toBeUndefined();
   const panel=page.locator('.mirc-dialog').filter({has:page.getByRole('heading',{name:'Ignora querys',exact:true})});
   await page.getByText('Scripts',{exact:true}).first().click();
-  await page.getByRole('button',{name:/Ignorar Querys.*Configuraci/}).click();
+  await page.locator('#scripts-menu .addon-menu-branch>summary').filter({hasText:/^Ignorar Querys/}).hover();await page.locator('#scripts-menu').getByRole('button',{name:/^Configuraci/}).click();
   await expect(panel).toBeVisible();
   const combo=panel.locator('[data-mirc-id="1"] input'),choices=panel.locator('[data-mirc-id="1"] select');
   await combo.fill('Alice');await panel.getByRole('button',{name:'Añadir',exact:true}).click();await expect(choices).toContainText('Alice');
@@ -43,7 +43,7 @@ async function run(){
   send(':Bob!guest@two.host PRIVMSG Tester :bloqueado');
   await expect.poll(()=>received.includes('PRIVMSG Bob :No acepto privados ahora.')).toBe(true);
   expect(await page.evaluate(()=>network(active.id).conversations.has(fold('Bob')))).toBe(false);
-  await page.getByText('Scripts',{exact:true}).first().click();await page.getByRole('button',{name:/Ignorar Querys.*Configuraci/}).click();
+  await page.getByText('Scripts',{exact:true}).first().click();await page.locator('#scripts-menu .addon-menu-branch>summary').filter({hasText:/^Ignorar Querys/}).hover();await page.locator('#scripts-menu').getByRole('button',{name:/^Configuraci/}).click();
   await expect(choices).toContainText('Alice');await panel.getByRole('button',{name:'Cerrar',exact:true}).click();
   await page.evaluate(id=>window.dreams.advanced('script.mirc.configure',{id,enabled:false}),imported.id);
   const guardFile=path.join(__dirname,'../test/fixtures/mirc/PVGuard.mrc');
