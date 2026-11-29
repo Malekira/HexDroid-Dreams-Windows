@@ -692,6 +692,7 @@ class Runtime {
       client = this.sessions.get(id),
       target = data.target;
     switch (name) {
+      case 'game.minesweeper.solo':return this.mines.solo(data.owner,data.level);
       case 'game.minesweeper.invite':return this.mines.invite(data.owner,id,data.nick,data.level);
       case 'game.minesweeper.accept':return this.mines.accept(data.owner,data.game);
       case 'game.minesweeper.move':return this.mines.move(data.owner,data.game,data.action,data.cell);

@@ -1,11 +1,11 @@
-# HexDreams IRC 0.40.0-beta.12 · Avisos del sistema y Status
+# HexDreams IRC 0.40.0-beta.13 · Buscaminas individual
 
-Configuración → Notificaciones incluye Avisos del sistema, con controles independientes para privados, menciones, NOTICE y entradas/salidas/cambios de nick de Notify. Los privados no producen avisos flotantes por defecto. Las notificaciones de Windows mantienen sus controles y se pueden usar aunque los avisos flotantes estén desactivados, o viceversa.
+Buscaminas ahora permite Jugar solo sin conexión, sin rival y sin enviar mensajes IRC. Conserva los tres niveles: Fácil 9×9/10 minas, Intermedio 16×16/40 y Difícil 30×16/99.
 
-Los NOTICE de servicios, bots identificados por el servidor y nicks de bots configurados no agregan entradas a la campanita ni generan avisos flotantes. Los mensajes permanecen en su conversación y en la ventana de NOTICE si está habilitada. Los bots sin marca se pueden agregar por nick en Configuración → Notificaciones. Esta exclusión se puede desactivar.
+En modo individual se muestra solo tu tablero. Ganás al despejar todas las casillas seguras; perdés al pisar una mina. Jugar otra vez genera un tablero nuevo del mismo nivel. Conserva primer clic seguro, banderas, teclado, apertura de vecinos y ventana movible/redimensionable. Las desconexiones y cambios de nick no interrumpen una partida individual.
 
-Las respuestas WHO/WHOX solicitadas automáticamente al entrar a una sala ya no llenan Status ni sus logs. Continúan actualizando los datos de usuarios. Los WHO manuales y WHOIS conservan sus resultados completos; se distingue una petición manual aunque coincida con la actualización automática de la misma sala.
+Abrir el addon ya importado y pulsar Jugar solo; no hace falta volver a importarlo. El ZIP también incluye Extras/Buscaminas_Competencia_v1.hex para quienes todavía no lo tengan. El menú del addon actualizado se llama Buscaminas.
 
-Incluye el Buscaminas competitivo publicado en beta.11: tres niveles, tableros independientes y progreso rival en vivo. Ambos jugadores deben importar Extras/Buscaminas_Competencia_v1.hex y usar beta.11 o posterior. Ta-Te-Ti y compatibilidad mIRC se mantienen.
+El modo competencia con el tablero rival en vivo permanece disponible. Se mantienen los avisos del sistema configurables y la corrección de WHO/WHOX de beta.12.
 
 Portable Windows: extraer el ZIP y ejecutar HexDreamsIRC.exe. No necesita instalación.

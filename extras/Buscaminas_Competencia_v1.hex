@@ -1,7 +1,7 @@
-; Buscaminas en competencia para HexDreams IRC 0.40.0-beta.11 o posterior.
-; /buscaminas abre el panel. Ambos jugadores deben importar y activar este addon.
+; Buscaminas para HexDreams IRC. Individual sin conexion desde beta.13; competencia desde beta.11.
+; /buscaminas abre el panel. Para competir, ambos jugadores deben tener este addon activo.
 ; Niveles: Facil 9x9/10 minas, Intermedio 16x16/40 y Dificil 30x16/99.
-; @menu Juegos | Buscaminas · Competencia | buscaminas
+; @menu Juegos | Buscaminas | buscaminas
 alias buscaminas {
  game.minesweeper
 }
