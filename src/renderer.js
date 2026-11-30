@@ -924,7 +924,8 @@ api.onEvent(event => {
     workspace = new DreamsWorkspace.Workspace(config.profiles,{}); networks = workspace.networks; active = null;workspace.active=null;selectedNetworkId=config.profiles[0]?.id||null;
     appVersion = result.version || '0.4.0';
     if (active) $('message-input').value = selected().draft;
-    applySettings(); previewFormat();render();window.dreamsUIReady=true;
+    const ready=()=>{try{applySettings();previewFormat();render();window.dreamsUIReady=true;}catch(error){notify('No se pudo iniciar la interfaz: '+error.message,true);}};
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
     if (result.warnings?.length) notify(result.warnings.join(' '), true);
   } catch (error) { notify('No se pudo iniciar la interfaz: ' + error.message, true); }
 })();

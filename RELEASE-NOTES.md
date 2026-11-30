@@ -12,4 +12,6 @@ Notify advierte cuando recibe el cambio NICK de un usuario seguido a Guest segui
 
 Los botones de acción de configuración usan el estilo violeta de Guardar en un formato compacto. Sonido de Notify se mueve a Sonido y se retira de Notify y de su administrador; se conservan los valores guardados. Los avisos flotantes de seguimiento pueden configurarse en Notificaciones.
 
+El arranque solo marca la interfaz como preparada después de cargar sus módulos finales, evitando accesos prematuros a funciones en el ejecutable empaquetado.
+
 Portable Windows x64. Extraer todo el ZIP y abrir HexDreamsIRC.exe. No necesita instalación. Los addons existentes, incluido Control PV v92, se conservan sin reinstalarlos.
