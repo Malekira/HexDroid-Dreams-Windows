@@ -187,6 +187,7 @@
       field('systemAlerts','Activar avisos del sistema');
       field('popupPrivates','Avisos flotantes de privados','checkbox',s.popupPrivates===true);
       field('popupMentions','Avisos flotantes de menciones');
+      field('popupTracking','Avisos flotantes de seguimiento');
       field('popupNotices','Avisos flotantes de Notice');
       field('popupInvites','Avisos flotantes de invitaciones a salas');
       field('invitePrivate','Mostrar invitaciones en el PV del remitente');
@@ -215,8 +216,8 @@
     if(key==='notify'){
       host.append(el('h4','','Avisos flotantes de Notify'));
       field('popupNotifyOnline','Notify: entradas');field('popupNotifyOffline','Notify: salidas');field('popupNotifyNick','Notify: cambios de nick');
-      host.append(el('h4','','Notificaciones de Windows y sonido'));
-      field('notifyPresence','Avisar cambios de conexión');field('notifyPresenceOffline','Avisar también desconexiones');field('notifyNickChanges','Avisar cambios de nick');field('notifyPresenceSound','Sonido de Notify');field('notifyPrivateLog','Mostrar eventos en la ventana Notify','checkbox',s.notifyPrivateLog===true);
+      host.append(el('h4','','Notificaciones de Windows'));
+      field('notifyPresence','Avisar cambios de conexión');field('notifyPresenceOffline','Avisar también desconexiones');field('notifyNickChanges','Avisar cambios de nick');field('notifyPrivateLog','Mostrar eventos en la ventana Notify','checkbox',s.notifyPrivateLog===true);
       const manage=el('button','secondary','Administrar listas de Notify');manage.type='button';manage.onclick=()=>{document.getElementById('settings-dialog').close();window.openDreamsNotify?.();};host.append(manage);
     }
     if(key==='notice'){
@@ -257,6 +258,7 @@
       );
     }
     if (key === "sound") {
+      field("notifyPresenceSound", "Sonido de Notify");
       field("mentionSound", "Sonido al mencionar mi nick");
       field("privateSound", "Sonido de mensajes privados");
       field(

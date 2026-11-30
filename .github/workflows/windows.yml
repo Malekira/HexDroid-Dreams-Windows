@@ -49,6 +49,9 @@ jobs:
       - name: Test Control PV v92 TXT exchange and submenus
         run: node scripts/smoke-pv92-desktop.js
         timeout-minutes: 2
+      - name: Test Chan info, browser links and watch alerts
+        run: node scripts/smoke-watch-desktop.js
+        timeout-minutes: 2
       - name: Test desktop interface
         shell: pwsh
         run: |
@@ -143,6 +146,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-pv92-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged Chan info, browser links and watch alerts
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-watch-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
       - uses: actions/upload-artifact@v4

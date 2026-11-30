@@ -198,6 +198,7 @@
         choose(entry.network, entry.target);
         dialog.close();
       };
+      DreamsFormatting.render(text,entry.text);
       row.append(time, head, where, text, go);
       log.append(row);
     }

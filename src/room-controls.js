@@ -255,7 +255,7 @@
     option("Avisar cambios de conexión", "notifyPresence");
     option("Avisar también desconexiones", "notifyPresenceOffline");
     option("Avisar cambios de nick", "notifyNickChanges");
-    option("Sonido de Notify", "notifyPresenceSound");
+
     body.append(
       el(
         "p",

@@ -5,7 +5,7 @@ function entry(config,id,type,data){
  const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';
  let text;
  if(type==='presence'&&!data.renamed&&typeof data.online==='boolean')text=(data.currentNick||data.nick)+address+(data.online?' se conectó':' se desconectó');
- else if(type==='presence-nick'&&data.old&&data.newNick&&data.old!==data.newNick)text=data.old+' → '+data.newNick+address+' cambió de nick';
+ else if(type==='presence-nick'&&data.old&&data.newNick&&data.old!==data.newNick)text=data.old+' → '+data.newNick+address+(data.guest?' cambió a un nick Guest; motivo no confirmado por la red':' cambió de nick');
  if(!text)return null;
  return{target:'*notify*',nick:'Notify',event:true,eventType:'notify',activity:true,text:'['+profile.name+' · '+profile.host+'] '+text,time:data.time||new Date().toISOString()};
 }

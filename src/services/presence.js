@@ -187,6 +187,7 @@ class Presence {
           watched: matches,privateOnly:matches.every(name=>!this.names.some(n=>fold(n)===fold(name))),
           ...(identity||{}),old: m.nick,
           newNick: p[0],
+          guest: /^Guest[0-9]+$/i.test(p[0]),
           online: true,
         },p[0],true);
       if (matches.length && this.monitor && this.client.ready)

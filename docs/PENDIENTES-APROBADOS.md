@@ -115,3 +115,7 @@ Implementados en 0.40.0-beta.19: submenús generales de addons hacia la derecha;
 La lista de autoaceptados queda a la izquierda, con campo y botones Agregar/Quitar apilados a la derecha, como en v90. El nuevo addon conserva esa disposición.
 
 También se implementaron las invitaciones IRC como avisos/menciones, con opciones independientes de flotante, Windows y copia en el PV del remitente. No aceptan automáticamente el PV ni la entrada a sala.
+
+## Correcciones completadas · 30 de noviembre de 2026
+
+Implementadas en 0.40.0-beta.20: Info de sala mediante `/msg chan info #sala`; enlaces HTTP/HTTPS clickeables; campana roja independiente para Notify y seguimiento; avisos de coincidencias sin duplicar observaciones idénticas; avisos de cambios observados a Guest sin atribuir una causa no confirmada; botones de acción de configuración violetas, compactos y uniformes; todas las opciones de sonido visibles en Sonido, incluido Notify.

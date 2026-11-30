@@ -27,7 +27,7 @@ class Runtime {
     this.statusActivity=new (require('./status-activity').StatusActivity)();
     const deliver=this.emit;
     this.emit=(id,type,data)=>{if(type==='mirc-tip')this.mircTip(id,data);if(type==='mirc-window'){type='script-conversation';data={target:'*addon-'+data.name.slice(1)+'*',operation:data.operation};}if(type==='script-conversation')this.mirc?.query(id,data.target,data.operation==='open');if(type==='query')this.mirc?.query(id,data.target);const saved=this.statusActivity.record(id,type,data);deliver(id,type,saved?{...data,time:saved.time,statusEventId:saved.statusEventId}:data);};
-    this.identityTracker=new (require('./identity-tracker').IdentityTracker)(directory,{error:text=>this.emit(null,'tracker-error',{text}),changed:()=>this.emit(null,'tracker-changed',{})});
+    this.identityTracker=new (require('./identity-tracker').IdentityTracker)(directory,{error:text=>this.emit(null,'tracker-error',{text}),changed:()=>this.emit(null,'tracker-changed',{}),match:data=>{const criteria=data.watches.map(w=>({nick:'nick',host:'host contiene',ident:'ident contiene'}[w.type])+': '+w.value).join(' · ');this.recordWatch(data.network,{kind:'tracking',nick:data.nick,host:data.host,ident:data.ident,text:'Seguimiento · '+(data.old?data.old+' → ':'')+data.nick+(data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':'')+' · '+criteria+' · '+data.evidence});}});
     this.memory = new Map();
     this.cryptoAdapters = new Map();
     this.queues = new Map();
@@ -299,6 +299,7 @@ class Runtime {
       const s=this.getConfig().settings,renamed=type==='presence-nick',kind=renamed?'nick':data.online?'online':'offline';
       if(!(s.mutedUsers?.[id]||[]).some(n=>[data.nick,data.old,data.newNick].some(name=>name&&require('../irc').fold(n)===require('../irc').fold(name)))){
         const text=renamed?data.old+' → '+data.newNick:data.nick+(data.online?' se conectó':' se desconectó'),name=this.getConfig().profiles?.find(p=>p.id===id)?.name||id;
+        const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';Runtime.prototype.recordWatch.call(this,id,{kind:'notify',nick:data.newNick||data.currentNick||data.nick,text:'Notify · '+name+' · '+text+address+(data.guest?' · Cambio a nick Guest; motivo no confirmado por la red.':''),host:data.host,ident:data.ident,guest:data.guest===true,time:data.time});
         if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Notify · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,hostUnavailable:data.hostUnavailable,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
         if(s.notifications!==false&&s.notifyPresence!==false&&(renamed?s.notifyNickChanges!==false:data.online||s.notifyPresenceOffline!==false)){
           if(s.notifyPresenceSound!==false)this.electron.shell.beep();
@@ -410,6 +411,7 @@ class Runtime {
     }
     this.emit(id, type, data);
   }
+  recordWatch(id,data){const entry={...data,key:require('node:crypto').randomUUID(),network:id,time:data.time||new Date().toISOString(),read:false};this.watchNotificationLog ||= [];this.watchNotificationLog.push(entry);if(this.watchNotificationLog.length>500)this.watchNotificationLog.shift();this.emit(id,'watch-notification-entry',{entry});}
   invitation(id,data){
     if(data.historical||(this.getConfig().settings.ignoredUsers?.[id]||[]).some(n=>require('../irc').fold(n)===require('../irc').fold(data.nick||'')))return;
     const text=data.nick+' te invitó a '+data.channel+'.',settings=this.getConfig().settings,privateCopy=settings.invitePrivate!==false;
@@ -731,6 +733,9 @@ class Runtime {
       case 'logs.text.folder':{const directory=await this.pick({properties:['openDirectory','createDirectory']});if(!directory)return{cancelled:true};this.textLogs.directory=directory;fs.writeFileSync(path.join(this.directory,'text-log-folder.json'),JSON.stringify({directory}));return{directory};}
       case 'logs.text.status':return{directory:this.textLogs.directory,enabled:this.getConfig().settings.textLogsEnabled!==false};
       case 'logs.text.open':{const error=await this.electron.shell.openPath(this.textLogs.open());if(error)throw new Error(error);return{ok:true};}
+      case 'watch.notifications.list':return this.watchNotificationLog||[];
+      case 'watch.notifications.read':{const keys=new Set(Array.isArray(data.keys)?data.keys:[]);for(const item of this.watchNotificationLog||[])if(keys.has(item.key))item.read=true;return {ok:true};}
+      case 'watch.notifications.clear':this.watchNotificationLog=[];return {ok:true};
       case 'notifications.list':return this.notificationLog||[];
       case 'notifications.read':{const keys=new Set(Array.isArray(data.keys)?data.keys:[]);for(const item of this.notificationLog||[])if(keys.has(item.key))item.read=true;return{ok:true};}
       case 'notifications.clear':this.notificationLog=[];return{ok:true};

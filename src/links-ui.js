@@ -1,0 +1,2 @@
+'use strict';
+(()=>{const open=e=>{const link=e.target.closest?.('a.irc-link');if(!link||!(e.button===0||e.type==='auxclick'&&e.button===1))return;e.preventDefault();e.stopPropagation();if(!api.advanced)return;Promise.resolve(api.advanced('link.open',{url:link.href})).then(r=>{if(r?.error)throw Error(r.error);}).catch(err=>notify(err.message,true));};document.addEventListener('click',open,true);document.addEventListener('auxclick',open,true);})();
