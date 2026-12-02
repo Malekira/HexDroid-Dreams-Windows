@@ -26,7 +26,7 @@ class Runtime {
     });
     this.statusActivity=new (require('./status-activity').StatusActivity)();
     const deliver=this.emit;
-    this.emit=(id,type,data)=>{if(type==='mirc-tip')this.mircTip(id,data);if(type==='mirc-window'){type='script-conversation';data={target:'*addon-'+data.name.slice(1)+'*',operation:data.operation};}if(type==='script-conversation')this.mirc?.query(id,data.target,data.operation==='open');if(type==='query')this.mirc?.query(id,data.target);const saved=this.statusActivity.record(id,type,data);deliver(id,type,saved?{...data,time:saved.time,statusEventId:saved.statusEventId}:data);};
+    this.emit=(id,type,data)=>{if(type==='message'&&data.scriptOutput)this.logMircEcho(id,data);if(type==='status'&&data.state==='disconnected')this.mircHeldHistory?.delete(id);if(type==='mirc-tip')this.mircTip(id,data);if(type==='mirc-window'){type='script-conversation';data={target:'*addon-'+data.name.slice(1)+'*',operation:data.operation};}if(type==='script-conversation')this.mirc?.query(id,data.target,data.operation==='open');if(type==='query')this.mirc?.query(id,data.target);const saved=this.statusActivity.record(id,type,data);deliver(id,type,saved?{...data,time:saved.time,statusEventId:saved.statusEventId}:data);};
     this.identityTracker=new (require('./identity-tracker').IdentityTracker)(directory,{error:text=>this.emit(null,'tracker-error',{text}),changed:()=>this.emit(null,'tracker-changed',{}),match:data=>{const criteria=data.watches.map(w=>({nick:'nick',host:'host contiene',ident:'ident contiene'}[w.type])+': '+w.value).join(' · ');this.recordWatch(data.network,{kind:'tracking',nick:data.nick,host:data.host,ident:data.ident,text:'Seguimiento · '+(data.old?data.old+' → ':'')+data.nick+(data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':'')+' · '+criteria+' · '+data.evidence});}});
     this.memory = new Map();
     this.cryptoAdapters = new Map();
@@ -234,6 +234,17 @@ class Runtime {
     this.sessions.connect(profile, secrets);
     return { ok: true };
   }
+  rememberMircPrivate(id,message){
+    this.mircHeldHistory ||= new Map();let messages=this.mircHeldHistory.get(id);if(!messages)this.mircHeldHistory.set(id,messages=[]);
+    messages.push({...message,clientId:message.clientId||'mirc-held-'+require('node:crypto').randomUUID()});if(messages.length>2000)messages.splice(0,messages.length-2000);
+  }
+  logMircEcho(id,output){
+    if(!output.target||/^[#&+!*]/.test(output.target))return;
+    const plain=require('../formatting').plain,messages=this.mircHeldHistory?.get(id)||[],match=/^\[(\d{2}:\d{2}(?::\d{2})?)\] <([^>]+)> ([\s\S]*)$/.exec(plain(output.text));
+    let message={...output,time:output.time||new Date().toISOString(),clientId:'mirc-echo-'+require('node:crypto').randomUUID()};
+    if(match){const fold=require('../irc').fold,matches=row=>fold(row.target)===fold(output.target)&&fold(row.nick)===fold(match[2])&&plain((row.action?'* ':'')+row.text).trim().replace(/\s+/g,' ')===match[3].trim().replace(/\s+/g,' ');let index=messages.findIndex(row=>matches(row)&&new Date(row.time).toTimeString().startsWith(match[1]));if(index<0)index=messages.findLastIndex(matches);if(index>=0)message=messages.splice(index,1)[0];}
+    if(this.getConfig().settings.historyEnabled)guardHistoryWrite(this,id,()=>this.history.append(id,message));this.writeTextLog(id,message);
+  }
   writeTextLog(id,message){
     if(this.getConfig().settings.textLogsEnabled===false||!this.textLogs)return;
     const profile=this.getConfig().profiles.find(p=>p.id===id);if(!profile)return;
@@ -338,8 +349,9 @@ class Runtime {
       };
       if(!data.own&&!data.historical&&this.mirc?.ignored(eventFields))return;
       if(privateMessage&&!data.own&&!data.historical&&!data.notice&&!require('../service-targets').isService(data.nick)){
+        const receivedAt=data.time||new Date().toISOString();
         const intercepted=await this.mirc?.privateMessage({...eventFields,chan:'',action:!!data.action});
-        if(intercepted?.halted)return;
+        if(intercepted?.halted){this.rememberMircPrivate(id,{...data,time:receivedAt});return;}
       }
       if(!data.own&&!data.historical&&(!privateMessage||data.notice)){const result=await this.mirc?.event(data.notice?'NOTICE':data.action?'ACTION':'TEXT',eventFields,data.text.split(/\s+/));if(result?.halted)return;}
       const result=await this.scripts.event(data.action?"ACTION":"TEXT",eventFields);

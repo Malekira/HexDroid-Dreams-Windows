@@ -331,7 +331,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
 
     await page.getByRole('button',{name:'@Alice',exact:true}).click();
     await expect(page.locator('#user-profile .user-details')).toHaveCount(0);
-    await expect(page.getByRole('button',{name:'Hacer WHOIS',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'WHOIS',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Mencionar',exact:true}).click();
     await expect(page.locator('#message-input')).toHaveValue('Alice: ');
     await page.locator('#message-input').fill('');

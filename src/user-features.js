@@ -117,7 +117,8 @@
     photo.onclick = () => run(() => showPhoto(id, nick));
     userPanel.append(photo);
     if (viewing.floating && (details.error || !details.complete))
-      userPanel.append(el("p", "muted", details.error || "Consultando WHOIS…"));
+      userPanel.append(el("p", "muted", details.error || (details.whowas?"Consultando WHOWAS…":"Consultando WHOIS…")));
+    if(viewing.floating&&details.whowas&&details.complete&&!details.error)userPanel.append(el('p','muted','Últimos datos conocidos · WHOWAS (usuario desconectado).'));
     if (viewing.floating && details.realName?.includes("\ufffd"))
       userPanel.append(
         el(
@@ -200,7 +201,7 @@
       (n) => fold(n) === fold(nick),
     );
     button(
-      ignored ? "Dejar de ignorar" : "Ignorar",
+      "Ignorar",
       async () => {
         const r = await api.send({
           id,
@@ -217,7 +218,7 @@
       (n) => fold(n) === fold(nick),
     );
     button(
-      muted ? "Activar notificaciones" : "Silenciar notificaciones",
+      "Silenciar",
       async () => {
         config.settings.mutedUsers ||= {};
         const nicks = new Set(config.settings.mutedUsers[id] || []);
@@ -229,31 +230,33 @@
       },
       userPanel,
     );
-    button("Abrir privado", () => choose(id, nick), userPanel);
+    button("Abrir PV", () => choose(id, nick), userPanel);
     button(
-      NotifyPolicy.entries(config).some(r=>r.list===id&&fold(r.nick)===fold(nick))
-        ? "Dejar de seguir conexión"
-        : "Seguir conexión",
+      "Notify",
       async () => {
         await window.followDreamsUser?.(id, nick);
         showProfile();
       },
       userPanel,
     );
-    button("Hacer WHOIS", () => window.openDreamsWhois(id, nick), userPanel);
+    button("WHOIS", () => window.openDreamsWhois(id, nick), userPanel);
     const actions = el("div", "profile-action-buttons");
-    for (const b of [...userPanel.children].filter(
-      (n) =>
-        n.tagName === "BUTTON" &&
-        n !== userPanel.firstElementChild &&
-        !n.classList.contains("profile-photo-button"),
-    ))
-      actions.append(b);
+    const profileButtons=[...userPanel.children].filter(n=>n.tagName==='BUTTON'&&n!==userPanel.firstElementChild&&!n.classList.contains('profile-photo-button'));
+    for(const index of [3,4,1,2,0,5])if(profileButtons[index])actions.append(profileButtons[index]);
+    profileButtons[1]?.setAttribute('aria-pressed',String(ignored));profileButtons[2]?.setAttribute('aria-pressed',String(muted));profileButtons[4]?.setAttribute('aria-pressed',String(NotifyPolicy.entries(config).some(r=>r.list===id&&fold(r.nick)===fold(nick))));
     userPanel.append(actions);
     if (viewing.floating) {
       userPanel.append(list);
       if(details.lines?.length){const full=el('details','whois-full'),head=el('summary','','Respuesta WHOIS completa'),text=el('pre');head.title='Todos los datos enviados por el servidor';text.textContent=details.lines.join('\n');full.append(head,text);userPanel.append(full);}
     } else if(details.idle){userPanel.append(el('p','muted','Inactividad: '+details.idle),el('small','muted','Dato de la última consulta WHOIS'+(details.sampledAt?' · '+new Date(details.sampledAt).toLocaleTimeString():'')));}
+    const ownRoom=own&&active?.id===id&&selected()?.kind==='channel'?selected().name:null;
+    if(ownRoom&&window.canDreamsManageRoom?.(id,ownRoom)){
+      const key=id+'\0'+fold(ownRoom),view=viewing;
+      if(view.operatorKey!==key){view.operatorKey=key;view.operatorState=null;call('room.settings.get',{network:id,channel:ownRoom}).then(state=>{if(viewing===view&&view.operatorKey===key){view.operatorState=state;showProfile();}}).catch(e=>notify(e.message,true));}
+      const controls=el('div','profile-operator-actions'),state=view.operatorState;
+      for(const [label,enabled]of [['Subir @',true],['Bajar @',false]]){const b=button(label,async()=>{await call('room.settings.operator',{network:id,channel:ownRoom,enabled});notify(enabled?'Petición de +o enviada al servicio.':'Petición para bajar +o enviada.');},controls);b.disabled=!state||!(state.canManage??state.canEdit)||(enabled?state.ownModes?.includes('o'):!state.ownModes?.includes('o'));}
+      userPanel.append(controls);
+    }
     const room=DreamsProfileModeration.roomFor(network(id),nick,selected()?.kind==='channel'&&active?.id===id?selected().name:'');
     if(room){const ban=button('Ver / quitar bans',()=>window.openDreamsBans?.(id,room,nick,details),userPanel);ban.classList.add('profile-moderation');}
 
@@ -909,6 +912,7 @@
   }
   if (api.advanced)
     api.onEvent((event) => {
+      if(event.type==='users'&&viewing&&viewing.id===event.id&&fold(viewing.nick)===fold(network(event.id).nick)){viewing.operatorKey=null;showProfile();}
       if(event.type==="status"&&event.state==="disconnected"&&viewing?.id===event.id)closeProfile();
       if (event.type === "certificate" && !event.trusted)
         showCertificate(event);
@@ -921,6 +925,8 @@
           p = event.params;
         d.lines||=[];if(d.lines.length<200)d.lines.push(event.code+' · '+(event.raw||[event.nick,...p].join(' ')));
         switch (event.code) {
+          case "314":
+            d.whowas=true;d.error=null;
           case "311":
             Object.assign(d, {
               ident: p[0],
@@ -950,11 +956,15 @@
             d.complete = true;
             break;
           case "401":
-            d.error = "El usuario no está conectado.";
-            d.complete = true;
+            d.whowas=!!event.whowas;d.error=event.whowas?'El usuario no está conectado. Consultando WHOWAS…':'El usuario no está conectado.';
+            d.complete = !event.whowas;
             break;
+          case "369":
+            d.complete=true;d.error=null;break;
+          case "406":
+            d.complete=true;d.error='No hay datos anteriores para este nick (WHOWAS).';break;
           case "318":
-            d.complete = true;
+            if(!d.whowas)d.complete = true;
             break;
         }
         showProfile();

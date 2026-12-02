@@ -67,6 +67,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         profile.ownAvatarTemplate || this.profile.photoUrl;
       this.commandReplies=new (require('./command-replies').CommandReplies)();
       this.pendingWhois = new Map();
+      this.pendingWhowas = new Map();
       this.whoRequests = new (require("./who-requests").WhoRequests)();
       this.identityCache = new (require("./identity-cache").IdentityCache)();
       this.avatarDiscovery = profile.avatarDiscovery !== false;
@@ -638,8 +639,16 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           modes: [...this.userModes].join(""),
         });
       }
+      if(c==='401'){
+        const key=fold(p[1]||''),pending=this.pendingWhois.get(key);
+        if(pending&&Date.now()-pending.time<30000&&!pending.fallbackSent&&pending.target!=='*rastreo*'){
+          pending.fallbackSent=true;this.pendingWhowas.set(key,{target:pending.target,time:Date.now()});
+          if(this.pendingWhowas.size>100)this.pendingWhowas.delete(this.pendingWhowas.keys().next().value);
+          this.request('WHOWAS '+p[1],pending.target);
+        }
+      }
       if (
-        (/^\d{3}$/.test(c)&&this.pendingWhois.has(fold(p[1]||"")))||[
+        (/^\d{3}$/.test(c)&&this.pendingWhois.has(fold(p[1]||"")))||(['314','312','369','406'].includes(c)&&this.pendingWhowas.has(fold(p[1]||'')))||[
           "311",
           "312",
           "313",
@@ -657,10 +666,11 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           code: c,
           params: p.slice(2),
           raw: p.slice(1).join(" "),
-          ...(c === "311"
+          ...(c === "311" || c === "314"
             ? { realName: require("./avatar-policy").displayRealName(p[5]) }
             : {}),
-          complete: c === "318",
+          whowas: this.pendingWhowas.has(fold(p[1]||'')),
+          complete: c === "318" || c === '369' || c === '406',
           error: c === "401" || c === "402",
         });
       }
@@ -1136,6 +1146,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           target:
             context?.target ||
             this.pendingWhois.get(fold(m.params[1] || ""))?.target ||
+            (['314','312','369','406'].includes(m.command)?this.pendingWhowas.get(fold(m.params[1]||''))?.target:null) ||
             (["352", "354", "315"].includes(m.command) &&
             this.pendingWho &&
             Date.now() - this.pendingWho.time < 30000
@@ -1160,7 +1171,9 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if(type==='server'&&m&&(!this.currentPresenceRoutine||['732','733','734'].includes(m.command))){const target=this.commandReplies.reply(m);if(target&&(!data.target||data.target==='*'))data={...data,target,routinePresence:false};}
       if (type === "server" && m && m.command === "318")
         this.pendingWhois.delete(fold(m.params[1] || ""));
-      return super.emit(type, data, ...rest);
+      const result=super.emit(type, data, ...rest);
+      if(type==='server'&&m&&['369','406'].includes(m.command))this.pendingWhowas.delete(fold(m.params[1]||''));
+      return result;
     }
     trackEcho(clientId, item) {
       const expire = () => {
@@ -1312,6 +1325,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         this.pendingWho = { target, time: Date.now() };
       if (/^WHOIS /i.test(command)) {
         const nick = command.split(" ").at(-1);
+        this.pendingWhowas.delete(fold(nick));
         this.pendingWhois.set(fold(nick), { target, time: Date.now() });
         if (this.pendingWhois.size > 100)
           this.pendingWhois.delete(this.pendingWhois.keys().next().value);
