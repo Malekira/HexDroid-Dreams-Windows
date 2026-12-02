@@ -67,6 +67,7 @@ async function run() {
     const rendererErrors = []; page.on('pageerror', e => rendererErrors.push(e.message));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
     await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a HexDreams IRC');
+    await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();
     // Native fullscreen requires a window manager; verify the actual Windows executable.
     if(process.platform==='win32'){
     console.log('Prueba Electron: F11 nativo y marca solo en pantalla completa');
@@ -654,6 +655,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     app = await electron.launch({ args, env, timeout:20000, ...(process.env.DREAMS_BINARY?{executablePath:process.env.DREAMS_BINARY}:{}) }); page = await app.firstWindow({timeout:20000});
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
     await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a HexDreams IRC');
+    await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();
     await expect(page.locator('#toast')).toContainText('No se pudo leer la configuración');
     expect(fs.readdirSync(dataPath).some(name => name.startsWith('settings.json.recovery-'))).toBe(true);
     expect(fs.readFileSync(path.join(dataPath, 'startup.log'), 'utf8')).toContain('Inicio ' + require('../package.json').version);

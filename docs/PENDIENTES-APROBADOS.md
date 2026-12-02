@@ -119,3 +119,7 @@ También se implementaron las invitaciones IRC como avisos/menciones, con opcion
 ## Correcciones completadas · 30 de noviembre de 2026
 
 Implementadas en 0.40.0-beta.20: Info de sala mediante `/msg chan info #sala`; enlaces HTTP/HTTPS clickeables; campana roja independiente para Notify y seguimiento; avisos de coincidencias sin duplicar observaciones idénticas; avisos de cambios observados a Guest sin atribuir una causa no confirmada; botones de acción de configuración violetas, compactos y uniformes; todas las opciones de sonido visibles en Sonido, incluido Notify.
+
+## Selector de red sin perfiles · 2 de diciembre de 2026
+
+Corregido en beta.21: el selector muestra «Sin redes guardadas» y permite elegir «Agregar red…». Se puede repetir tras cancelar y después de eliminar la última red. Las redes existentes mantienen su selección al cancelar el alta de otra.

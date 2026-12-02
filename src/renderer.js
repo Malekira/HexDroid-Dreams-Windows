@@ -81,9 +81,10 @@ function renderSidebar() {
     const n = network(p.id), unread = [...n.conversations.values()].reduce((sum,c) => sum + c.unread,0);
     let option=existing.get(p.id);if(!option){option=el('option');option.value=p.id;picker.append(option);}option.textContent=p.name+(unread?` (${unread})`:'');existing.delete(p.id);
   }
-  const addOption=existing.get('__add_network__');existing.delete('__add_network__');for(const option of existing.values())option.remove();
+  const addOption=existing.get('__add_network__'),emptyOption=existing.get('');existing.delete('__add_network__');existing.delete('');for(const option of existing.values())option.remove();
+  if(!config.profiles.length){const empty=emptyOption||el('option','','Sin redes guardadas');empty.value='';empty.disabled=true;picker.prepend(empty);}else emptyOption?.remove();
   if(!addOption){const add=el('option','','Agregar red…');add.value='__add_network__';picker.append(add);}else if(picker.lastElementChild!==addOption)picker.append(addOption);
-  picker.value=active?.id||selectedNetworkId||config.profiles[0]?.id||'__add_network__';picker.disabled=false;
+  picker.value=[active?.id,selectedNetworkId,config.profiles[0]?.id].find(id=>profile(id))||'';picker.disabled=false;
   if (draggedItem) return;
   window.renderDreamsTree?.();
 }
@@ -832,7 +833,7 @@ $('message-input').addEventListener('keydown', e => {
   }
 });
 $('search').addEventListener('input',renderSidebar); $('user-search').addEventListener('input',renderUsers);
-$('network-select').onchange = e => { const id = e.target.value;if(id==='__add_network__'){e.target.value=active?.id||config.profiles[0]?.id||id;openNetwork();return;} const n = network(id); const target = n.lastTarget && n.conversations.has(fold(n.lastTarget)) ? n.lastTarget : '*'; if (active) network(active.id).lastTarget = active.target; choose(id,target); };
+$('network-select').onchange = e => { const id = e.target.value;if(id==='__add_network__'){e.target.value=[active?.id,selectedNetworkId,config.profiles[0]?.id].find(id=>profile(id))||'';openNetwork();return;} if(!profile(id))return;const n = network(id); const target = n.lastTarget && n.conversations.has(fold(n.lastTarget)) ? n.lastTarget : '*'; if (active) network(active.id).lastTarget = active.target; choose(id,target); };
 $('private-sort').onchange = e => { config.settings.privateSort = e.target.value; renderSidebar(); persist().catch(() => {}); };
 $('message-search').oninput = () => renderMessages();
 $('settings-search').oninput = filterSettings;
