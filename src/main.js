@@ -21,6 +21,7 @@ try {
   app.exit(1);
 }
 let historyWindow;
+let configRevision=0;
 let window,
   store,
   config,
@@ -197,19 +198,21 @@ else {
       config.workspace={networks:[],active:null};config=store.save(config);
       register("config:load", () => ({
         ...config,
+        configRevision,
         warnings: startupWarnings,
         version: app.getVersion(),
       }));
       register("config:save", (data) => {
-        if(quitting)return config;
+        if(quitting||runtime?.restoringBackup||configRevision>0&&data.configRevision!==configRevision)return {...config,configRevision};
         config = store.save(data);
-        return config;
+        return {...config,configRevision};
       });
       runtime = new Runtime({
         directory: dataDirectory,
         electron,
         getWindow: () => window,
         getConfig: () => config,
+        beginRestore: () => { configRevision++; },
         saveConfig: (data) => (config = store.save(data)),
         emit,
       });

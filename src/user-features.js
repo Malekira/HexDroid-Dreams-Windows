@@ -839,12 +839,13 @@
         );
       b.title = "Unirse a " + r.name;
       const favorite=(config.settings.favoriteRooms||[]).some(f=>f.network===roomNetwork&&fold(f.name)===fold(r.name));
-      button(favorite?'Quitar de favoritos':'Agregar a favoritos',async()=>{
+      const favoriteStar=button(favorite?'★':'☆',async()=>{
         const before=config.settings.favoriteRooms||[];
         config.settings.favoriteRooms=favorite?before.filter(f=>!(f.network===roomNetwork&&fold(f.name)===fold(r.name))):[...before,{network:roomNetwork,name:r.name}];
         try{await persist();}catch(e){config.settings.favoriteRooms=before;throw e;}
         renderRooms();renderSidebar();renderHeader();
       },row);
+      favoriteStar.classList.add('room-list-favorite');favoriteStar.setAttribute('aria-label',favorite?'Quitar de favoritos':'Agregar a favoritos');favoriteStar.setAttribute('aria-pressed',String(favorite));
 
       const topic = el("div", "room-result-topic");
       DreamsFormatting.render(topic, r.topic);

@@ -371,16 +371,18 @@
         call("secrets.forget", { network: p.id }),
       );
     } else if (section === "history") {
-      const fields={};for(const[key,label]of Object.entries({textLogRooms:'Guardar historial en TXT por sala (mensajes y eventos)',textLogPrivates:'Guardar historial en TXT por PV',textLogStatus:'Guardar historial de status de red',textLogQueries:'Guardar historial de Comandos'}))fields[key]=input(label,config.settings.textLogsEnabled!==false&&config.settings[key]!==false,'checkbox');
+      const fields={};for(const[key,label]of Object.entries({textLogRooms:'Guardar historial HTML por sala (mensajes y eventos)',textLogPrivates:'Guardar historial HTML por PV',textLogStatus:'Guardar historial de status de red',textLogQueries:'Guardar historial de Comandos'}))fields[key]=input(label,config.settings.textLogsEnabled!==false&&config.settings[key]!==false,'checkbox');
       note('La cantidad de filas solo limita la recuperación inicial. Las salas conservan todas las líneas nuevas durante esta sesión.');
       const roomRows=input('Recargar últimas filas de salas',config.settings.historyRoomRows??50,'number'),privateRows=input('Recargar últimas filas de PV',config.settings.historyPrivateRows??(config.settings.historyEnabled?300:0),'number');
-      roomRows.min=privateRows.min='0';roomRows.max=privateRows.max='600';roomRows.step=privateRows.step='1';note('0 no recarga. Máximo 600 filas por conversación. Elegir filas activa el guardado para recarga y búsqueda; el TXT se configura por separado.');
+      roomRows.min=privateRows.min='0';roomRows.max=privateRows.max='600';roomRows.step=privateRows.step='1';note('0 no recarga. Máximo 600 filas por conversación. Elegir filas activa el guardado para recarga y búsqueda; el HTML se configura por separado.');
       const days=input('Tiempo de conservación (días)',config.settings.textLogDays||0,'number'),max=input('Límite por archivo (MB)',config.settings.textLogMaxMB||0,'number');days.min=max.min='0';
       note('0 conserva indefinidamente y no limita el tamaño. Con límite de tamaño se conservan las líneas más recientes; la retención elimina los archivos sin actividad durante ese tiempo.');
-      const folder=el('p','note','Carpeta de historial TXT: …');body.append(folder);call('logs.text.status').then(r=>folder.textContent='Carpeta de historial TXT: '+r.directory);
+      const folder=el('p','note','Carpeta de historial HTML: …');body.append(folder);call('logs.text.status').then(r=>folder.textContent='Carpeta de historial HTML: '+r.directory);
       note('Seleccionar otra ruta cambia el destino de los nuevos logs; no mueve los archivos anteriores.');
-      button('Seleccionar ruta',async()=>{const r=await call('logs.text.folder');if(r.directory)folder.textContent='Carpeta de historial TXT: '+r.directory;});
+      button('Seleccionar ruta',async()=>{const r=await call('logs.text.folder');if(r.directory)folder.textContent='Carpeta de historial HTML: '+r.directory;});
       button('Abrir historial',()=>window.openDreamsHistory());
+      button('Exportar historial HTML',async()=>{const r=await call('history.export');if(r.ok)note('Historial exportado: '+r.rows+' mensajes.');});
+      button('Exportar historial HTML en ZIP',async()=>{const r=await call('history.export',{zip:true});if(r.ok)note('Historial exportado: '+r.rows+' mensajes.');});
       button('Guardar preferencias',()=>settings({...Object.fromEntries(Object.entries(fields).map(([key,field])=>[key,field.checked])),historyRoomRows:Math.max(0,Math.min(600,Math.floor(Number(roomRows.value)||0))),historyPrivateRows:Math.max(0,Math.min(600,Math.floor(Number(privateRows.value)||0))),historyEnabled:config.settings.historyEnabled||Number(roomRows.value)>0||Number(privateRows.value)>0,textLogsEnabled:true,textLogDays:Number(days.value),textLogMaxMB:Number(max.value)}));
     } else if(section==='palette'){
       window.renderDreamsThemeManager?.(body);

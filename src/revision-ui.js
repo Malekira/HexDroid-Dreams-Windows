@@ -436,7 +436,7 @@
       fields[key] = input;
     }
     const history = el("input");
-    history.type = "checkbox";
+    history.type = "checkbox";history.checked=true;
     const hl = el(
       "label",
       "setting-row",
@@ -462,7 +462,7 @@
       el(
         "p",
         "note",
-        "Los archivos TXT se conservan en su carpeta. Las redes existentes no incluidas se conservan; las que tengan el mismo identificador se actualizan.",
+        "El historial incluye la base de búsqueda y los archivos HTML y TXT existentes. Las redes no incluidas se conservan; las que tengan el mismo identificador se actualizan.",
       ),
     );
     const feedback = el("p", "form-error"),
@@ -471,8 +471,14 @@
         "primary",
         mode === "export" ? "Exportar" : "Importar",
       );
+    const progress=el('progress','backup-progress'),progressText=el('p','note');progress.max=100;progress.value=0;progress.hidden=true;progress.setAttribute('aria-label',mode==='import'?'Progreso de restauración':'Progreso de exportación');progressText.setAttribute('role','status');
+    let running=false,reloadAfterRestore=false,operationId='';
+    const unsubscribe=api.onEvent(event=>{if(event.type!=='backup-progress'||event.operationId!==operationId)return;progress.hidden=false;if(Number.isFinite(event.percent))progress.value=event.percent;else if(event.total&&event.bytes)progress.value=Math.min(95,100*event.bytes/event.total);else progress.removeAttribute('value');progressText.textContent=event.phase+(event.current?' · '+event.current+(event.total?' / '+event.total:''):'');});
+    dialog.addEventListener('close',()=>{unsubscribe?.();if(reloadAfterRestore)location.reload();},{once:true});
+    const preventCancel=event=>{if(running)event.preventDefault();};dialog.addEventListener('cancel',preventCancel);dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',preventCancel),{once:true});
     submit.onclick = async () => {
-      submit.disabled = true;
+      submit.disabled = true;cancel.disabled=true;running=true;feedback.textContent='';operationId=crypto.randomUUID();progress.hidden=false;progress.removeAttribute('value');progressText.textContent=mode==='import'?'Seleccioná el respaldo para restaurar…':'Seleccioná dónde guardar el respaldo…';
+      await saveQueue.catch(()=>{});
       try {
         const sections = Object.keys(fields).filter(
           (key) => fields[key].checked,
@@ -480,20 +486,23 @@
         if (!sections.length) throw Error("Selecciona al menos un apartado.");
         const r = await api.advanced("backup." + mode, {
           sections,
+          operationId,
           includeHistory: history.checked,
           includeSecrets: secrets.checked,
           password: pass.value,
         });
         if (r?.error) throw Error(r.error);
-        if (r.reload) location.reload();
-        if (r.ok) dialog.close();
+        if(r.cancelled||!r.ok){progress.hidden=true;progressText.textContent='Operación cancelada.';return;}
+        progress.value=100;progressText.textContent=(mode==='import'?'Restauración completada':'Respaldo exportado')+' · '+(r.rows||0)+' mensajes · '+(r.files||0)+' archivos de historial.';
+        if(r.reload){reloadAfterRestore=true;for(const input of body.querySelectorAll('input'))input.disabled=true;cancel.hidden=true;submit.textContent='Volver a la aplicación';submit.onclick=()=>location.reload();}
+        else{submit.hidden=true;cancel.textContent='Cerrar';cancel.setAttribute('aria-label','Cerrar');}
       } catch (e) {
-        feedback.textContent = e.message;
+        feedback.textContent = e.message;progress.hidden=true;progressText.textContent='No se pudo completar la operación.';
       } finally {
-        submit.disabled = false;
+        running=false;submit.disabled = false;cancel.disabled=false;
       }
     };
-    body.append(feedback, submit);
+    body.append(progress,progressText,feedback, submit);
     dialog.showModal();
   };
 })();

@@ -46,7 +46,7 @@ async function createBackup(config, secrets, password, history, sections) {
   return JSON.stringify(result, null, 2);
 }
 async function readBackup(text, password) {
-  if (typeof text !== "string" || Buffer.byteLength(text) > 64 * 1024 * 1024)
+  if (typeof text !== "string")
     throw new Error("Respaldo demasiado grande.");
   const parsed = JSON.parse(text);
   if (parsed.format !== "hexdroid-dreams-backup" || parsed.version !== 1)
@@ -83,8 +83,8 @@ async function readBackup(text, password) {
   return result;
 }
 function validateHistory(rows,config){
- if(!Array.isArray(rows)||rows.length>100000)throw new Error('Historial de respaldo demasiado grande.');
- const ids=new Set(config.profiles.map(p=>p.id));let bytes=0;
- return rows.map(m=>{if(!ids.has(m.network)||typeof m.target!=='string'||!m.target||m.target.length>200||/[\s\0\r\n:,]/.test(m.target)||typeof m.text!=='string'||m.text.length>10000||typeof m.nick!=='string'||m.nick.length>200||!Number.isFinite(Date.parse(m.time)))throw new Error('Historial de respaldo no válido.');bytes+=Buffer.byteLength(m.text);if(bytes>52428800)throw new Error('Historial de respaldo demasiado grande.');return{network:m.network,target:m.target,nick:m.nick,text:m.text,time:new Date(m.time).toISOString(),messageId:typeof m.messageId==='string'?m.messageId.slice(0,500):null,clientId:typeof m.clientId==='string'?m.clientId.slice(0,500):null,own:!!m.own,action:!!m.action,event:!!m.event};});
+ if(!Array.isArray(rows))throw new Error('Historial de respaldo demasiado grande.');
+ const ids=new Set(config.profiles.map(p=>p.id));
+ return rows.map(m=>{if(!ids.has(m.network)||typeof m.target!=='string'||!m.target||m.target.length>200||/[\s\0\r\n:,]/.test(m.target)||typeof m.text!=='string'||m.text.length>10000||typeof m.nick!=='string'||m.nick.length>200||!Number.isFinite(Date.parse(m.time)))throw new Error('Historial de respaldo no válido.');return{network:m.network,target:m.target,nick:m.nick,text:m.text,time:new Date(m.time).toISOString(),messageId:typeof m.messageId==='string'?m.messageId.slice(0,500):null,clientId:typeof m.clientId==='string'?m.clientId.slice(0,500):null,own:!!m.own,action:!!m.action,event:!!m.event};});
 }
-module.exports = { createBackup, readBackup };
+module.exports = { createBackup, readBackup, validateHistory };

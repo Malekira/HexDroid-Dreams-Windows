@@ -412,7 +412,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();
     await expect(page.locator('.advanced-dialog')).toBeVisible();
     await page.getByRole('button',{name:'Historial',exact:true}).click();
-    await page.getByLabel('Guardar historial en TXT por sala (mensajes y eventos)',{exact:true}).check();
+    await page.getByLabel('Guardar historial HTML por sala (mensajes y eventos)',{exact:true}).check();
     await page.getByLabel('Recargar últimas filas de salas',{exact:true}).fill('20');
     await page.getByLabel('Recargar últimas filas de PV',{exact:true}).fill('10');
     await page.getByRole('button',{name:'Guardar preferencias',exact:true}).click();
@@ -450,19 +450,19 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     // Ensure all queued preference writes have reached the actual main process.
     await expect.poll(() => JSON.parse(fs.readFileSync(path.join(dataPath, 'settings.json'))).settings.sidebarWidth).toBe(420);
     await expect.poll(() => JSON.parse(fs.readFileSync(path.join(dataPath, 'settings.json'))).settings.usersWidth).toBe(360);
-    console.log('Prueba Electron: historial TXT separado por sala y privado');
+    console.log('Prueba Electron: historial HTML separado por sala y privado');
     for(const socket of sockets)socket.write(':Alice!u@host PRIVMSG Dreamer :Historial TXT privado 🦆\r\n:Alice!u@host PRIVMSG #dreams :\x0313Historial TXT de sala\x0f\r\n');
     for(const socket of sockets)socket.write(':EventUser!u@host JOIN :#dreams\r\n:Oper!o@host MODE #dreams +b *!*@event-host\r\n:Oper!o@host KICK #dreams EventUser :Motivo historial evento\r\n');
     const textLogInfo=await page.evaluate(()=>window.dreams.advanced('logs.text.status'));
-    await expect.poll(()=>{if(!fs.existsSync(textLogInfo.directory))return false;const files=fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.txt'));return files.some(f=>String(f).includes(path.sep+'privados'+path.sep))&&files.some(f=>String(f).includes(path.sep+'salas'+path.sep));}).toBe(true);
-    await expect.poll(()=>fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.txt')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).toContain('Historial TXT privado 🦆');
-    await expect.poll(()=>fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).includes(path.sep+'salas'+path.sep)&&String(f).endsWith('.txt')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).toContain('Historial TXT de sala');
-    await expect.poll(()=>fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).includes(path.sep+'salas'+path.sep)&&String(f).endsWith('.txt')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).toContain('EventUser fue expulsado por Oper · Motivo historial evento');
+    await expect.poll(()=>{if(!fs.existsSync(textLogInfo.directory))return false;const files=fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.html'));return files.some(f=>String(f).includes(path.sep+'privados'+path.sep))&&files.some(f=>String(f).includes(path.sep+'salas'+path.sep));}).toBe(true);
+    await expect.poll(()=>fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.html')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).toContain('Historial TXT privado 🦆');
+    await expect.poll(()=>fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).includes(path.sep+'salas'+path.sep)&&String(f).endsWith('.html')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).toContain('Historial TXT de sala');
+    await expect.poll(()=>fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).includes(path.sep+'salas'+path.sep)&&String(f).endsWith('.html')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).toContain('EventUser fue expulsado por Oper · Motivo historial evento');
     await expect.poll(async()=>await page.evaluate(async()=>{const rows=await window.dreams.advanced('history.search',{text:'Motivo historial evento'});return rows.some(m=>m.event===1&&m.target==='#dreams');})).toBe(true);
-    const textFiles=fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.txt'));
+    const textFiles=fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.html'));
     const roomLog=textFiles.filter(f=>String(f).includes(path.sep+'salas'+path.sep)).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n');
-    expect(roomLog).not.toContain('must not reach any history');expect(fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.txt')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).not.toContain('must not reach any history');expect(roomLog).toContain('Historial TXT de sala');expect(roomLog).not.toContain('\x03');expect(roomLog).toMatch(/\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\]/);
-    console.log('Prueba Electron: visor TXT en ventana independiente');
+    expect(roomLog).not.toContain('must not reach any history');expect(fs.readdirSync(textLogInfo.directory,{recursive:true}).filter(f=>String(f).endsWith('.html')).map(f=>fs.readFileSync(path.join(textLogInfo.directory,f),'utf8')).join('\n')).not.toContain('must not reach any history');expect(roomLog).toContain('Historial TXT de sala');expect(roomLog).not.toContain('\x03');expect(roomLog).toMatch(/\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}\]/);
+    console.log('Prueba Electron: visor HTML en ventana independiente');
     const viewerPromise=app.waitForEvent('window');
     await page.evaluate(()=>window.dreams.advanced('history.window'));
     const viewer=await viewerPromise;await viewer.waitForLoadState();
@@ -481,10 +481,13 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByLabel('Incluir historial de conversaciones de la aplicación',{exact:true}).check();
     await page.getByRole('button',{name:'Exportar',exact:true}).click();
     await expect.poll(()=>fs.existsSync(backupFile)).toBe(true);
-    const backup=JSON.parse(fs.readFileSync(backupFile,'utf8'));expect(backup.history.some(m=>m.text==='persisted SQLite desktop message')).toBe(true);expect(backup.history.some(m=>m.target==='*consultas*')).toBe(true);
+    const records=require('node:zlib').gunzipSync(fs.readFileSync(backupFile)).toString('utf8').trim().split('\n').map(line=>JSON.parse(line));const backup={history:records.filter(r=>r.type==='message').map(r=>r.message)};expect(backup.history.some(m=>m.text==='persisted SQLite desktop message')).toBe(true);expect(backup.history.some(m=>m.target==='*consultas*')).toBe(true);
+    await page.locator('#selective-backup-dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
     await page.locator('#settings-dialog .dialog-header button').click();
+    await page.evaluate(async()=>{config.settings.customColors.bg='#654321';await persist();});
     await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});dialog.showMessageBox=async()=>({response:1});},backupFile);
     const imported=await page.evaluate(()=>window.dreams.advanced('backup.import',{includeHistory:true}));expect(imported.error).toBeUndefined();expect(imported.reload).toBe(true);
+    await page.evaluate(()=>persist());expect((await page.evaluate(()=>window.dreams.load())).settings.customColors.bg).toBe('#123456');
     await page.evaluate(async()=>{const c=await window.dreams.load();c.settings.autoAvatars=false;await window.dreams.save(c);});
     await closeApplication(app); app = null;
 

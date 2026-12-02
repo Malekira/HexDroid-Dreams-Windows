@@ -81,7 +81,7 @@ class TextLogs {
         } else if (
           depth === 2 &&
           entry.isFile() &&
-          /^.+--[a-f0-9]{16}\.txt$/.test(entry.name)
+          /^.+--[a-f0-9]{16}\.(txt|html)$/.test(entry.name)
         ) {
           const stat = fs.statSync(file);
           out.push({
@@ -149,12 +149,12 @@ class TextLogs {
           pending = parts.pop();
           for (const text of parts) {
             line++;
-            if (text.toLocaleLowerCase().includes(word))
+            if ((this.searchText&&item.id.endsWith('.html')?this.searchText(text):text).toLocaleLowerCase().includes(word))
               rows.push({
                 id: item.id,
                 line,
                 offset,
-                text: text.replace(/\r$/, ""),
+                text: (this.searchText&&item.id.endsWith('.html')?this.searchText(text):text).replace(/\r$/, ""),
               });
             offset += Buffer.byteLength(text + "\n");
             if (rows.length >= 1000) return rows;
@@ -166,8 +166,8 @@ class TextLogs {
           }
         }
         pending += decoder.end();
-        if (pending.toLocaleLowerCase().includes(word))
-          rows.push({ id: item.id, line: line + 1, offset, text: pending });
+        if ((this.searchText&&item.id.endsWith('.html')?this.searchText(pending):pending).toLocaleLowerCase().includes(word))
+          rows.push({ id: item.id, line: line + 1, offset, text: this.searchText&&item.id.endsWith('.html')?this.searchText(pending):pending });
       } finally {
         fs.closeSync(fd);
       }

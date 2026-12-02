@@ -136,6 +136,18 @@ class HistoryStore {
       .all(...args)
       .reverse();
   }
+  *exportRows({network,target,text='',nick=''} = {}) {
+    this.open();
+    const where=['id>?','id<=?'], args=[];
+    if(network){where.push('network=?');args.push(network);}
+    if(target){where.push('target=?');args.push(target.toLowerCase());}
+    if(nick){where.push('nick=? COLLATE NOCASE');args.push(nick);}
+    if(text){where.push('instr(lower(text),lower(?))>0');args.push(String(text));}
+    const end=this.db.prepare('SELECT COALESCE(MAX(id),0) AS id FROM messages').get().id;
+    const query=this.db.prepare('SELECT *,msgid AS messageId,clientid AS clientId FROM messages WHERE '+where.join(' AND ')+' ORDER BY id LIMIT 500');
+    let cursor=0;
+    for(;;){const rows=query.all(cursor,end,...args);if(!rows.length)break;for(const row of rows){cursor=row.id;yield row;}}
+  }
   prune(days) {
     this.open();
     if (Number(days) > 0)

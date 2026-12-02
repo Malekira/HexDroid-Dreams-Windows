@@ -11,17 +11,17 @@ const { DccManager } = require("./dcc");
 const { ProtocolLog } = require("./protocol-log");
 const { ScriptMedia } = require("./script-media");
 const { WebClient, imageMime, titleOf } = require("./web");
-const { createBackup, readBackup } = require("./backups");
 const { executeInput } = require("../commands");
 const { guardHistoryWrite } = require("./history-guard");
 class Runtime {
-  constructor({ directory, electron, getWindow, getConfig, saveConfig, emit }) {
+  constructor({ directory, electron, getWindow, getConfig, saveConfig, beginRestore, emit }) {
     Object.assign(this, {
       directory,
       electron,
       getWindow,
       getConfig,
       saveConfig,
+      beginRestore,
       emit,
     });
     this.statusActivity=new (require('./status-activity').StatusActivity)();
@@ -53,7 +53,7 @@ class Runtime {
       ).directory;
     } catch {}
     this.history = new HistoryStore(historyDirectory);
-    this.textLogs=new (require("./text-logs").TextLogs)(directory);
+    this.textLogs=new (require("./html-logs").HtmlLogs)(directory);
     try{const selected=JSON.parse(fs.readFileSync(path.join(directory,"text-log-folder.json"),"utf8")).directory;if(typeof selected==="string"&&path.isAbsolute(selected))this.textLogs.directory=selected;}catch{}
     this.protocolLog = new ProtocolLog(directory, electron.safeStorage);
     this.crypto = new CryptoManager(directory, this.vault);
@@ -237,7 +237,7 @@ class Runtime {
   writeTextLog(id,message){
     if(this.getConfig().settings.textLogsEnabled===false||!this.textLogs)return;
     const profile=this.getConfig().profiles.find(p=>p.id===id);if(!profile)return;
-    try{this.textLogs.configure(this.getConfig().settings);this.textLogs.append(profile,message);}catch(error){if(!this.textLogErrorAt||Date.now()-this.textLogErrorAt>30000){this.textLogErrorAt=Date.now();this.emit(id,'problem',{text:'No se pudo guardar el historial TXT: '+error.message});}}
+    try{this.textLogs.configure(this.getConfig().settings);this.textLogs.append(profile,message);}catch(error){if(!this.textLogErrorAt||Date.now()-this.textLogErrorAt>30000){this.textLogErrorAt=Date.now();this.emit(id,'problem',{text:'No se pudo guardar el historial HTML: '+error.message});}}
   }
   enqueue(id,type,data){if(this.closed)return;if(type==='delivery'){this.emit(id,type,data);return;}const previous=this.queues.get(id)||Promise.resolve(),next=previous.then(()=>this.receive(id,type,data)).catch(e=>this.emit(id,'problem',{text:e.message}));this.queues.set(id,next);}
   async receive(id, type, data) {
@@ -753,6 +753,7 @@ class Runtime {
         if(!cert||!p||cert.fingerprint!==data.fingerprint||cert.host!==p.host||cert.port!==p.port||!p.tls)throw new Error('La solicitud de certificado ya no corresponde a esta red.');
         this.trustedCertificates[id]={host:cert.host,port:cert.port,fingerprint:cert.fingerprint,pem:cert.pem};
         fs.writeFileSync(path.join(this.directory,'server-certificates.json'),JSON.stringify(this.trustedCertificates),{mode:0o600});this.pendingCertificates.delete(id);this.sessions.disconnect(id);this.connect({id});return{ok:true};}
+      case 'room.settings.operator':return this.roomSettings.operator(id,data.channel,data.enabled===true);
       case 'room.settings.get':return this.roomSettings.get(id,data.channel);
       case 'room.settings.query':return this.roomSettings.query(id,data.channel);
       case 'room.settings.topic':return this.roomSettings.topic(id,data.channel,data.text);
@@ -896,52 +897,9 @@ class Runtime {
           this.history.clear();
         return { ok: true };
       case "history.export": {
-        const rows = this.history.query({ ...data, limit: 100001 }, 100001);
-        if (
-          rows.length > 100000 ||
-          rows.reduce((n, m) => n + Buffer.byteLength(m.text), 0) > 52428800
-        )
-          throw new Error(
-            "La exportación supera 100.000 mensajes o 50 MB. Filtra por red, conversación o texto.",
-          );
-        const file = await this.destination({
-          defaultPath: data.zip ? "historial.zip" : "historial.txt",
-          filters: [
-            {
-              name: data.zip ? "ZIP" : "Texto",
-              extensions: [data.zip ? "zip" : "txt"],
-            },
-          ],
-        });
-        if (file) {
-          if (data.zip) {
-            const groups = {};
-            for (const m of rows) {
-              const name =
-                (m.network + "_" + m.target).replace(/[^a-zA-Z0-9_#-]/g, "_") +
-                ".txt";
-              groups[name] =
-                (groups[name] || "") + `[${m.time}] <${m.nick}> ${m.text}\r\n`;
-            }
-            const { zipSync, strToU8 } = require("fflate");
-            fs.writeFileSync(
-              file,
-              zipSync(
-                Object.fromEntries(
-                  Object.entries(groups).map(([k, v]) => [k, strToU8(v)]),
-                ),
-              ),
-            );
-          } else
-            fs.writeFileSync(
-              file,
-              rows
-                .map((m) => `[${m.time}] ${m.target} <${m.nick}> ${m.text}`)
-                .join("\r\n"),
-              "utf8",
-            );
-        }
-        return { ok: !!file };
+        const file=await this.destination({defaultPath:data.zip?'historial.zip':'historial.html',filters:[{name:data.zip?'HTML comprimido':'Historial HTML',extensions:[data.zip?'zip':'html']}]});
+        if(!file)return{cancelled:true};
+        return require('./history-export').exportHistory(file,this.history,{...data,logs:this.textLogs,profiles:this.getConfig().profiles});
       }
       case "history.server":
         client.requestHistory(target, data.limit, data.before);
@@ -1251,44 +1209,32 @@ class Runtime {
         this.memory.delete(id);
         return { ok: true };
       case "backup.export": {
-        const selected=require('./config-selection').exportConfig(this.getConfig(),data.sections);
-        if(data.includeHistory&&!selected.sections.includes('networks'))throw Error('Incluye redes para exportar el historial asociado.');
-        if(data.includeSecrets&&!selected.sections.includes('networks'))throw Error('Incluye redes para exportar sus credenciales.');
-        const secrets = data.includeSecrets
-          ? {
-              vault: this.vault.exportValues(),
-              encryption: this.crypto.targets,
-              scripts: this.scripts.scripts,
-            }
-          : null;
-        const contents = await createBackup(
-          selected.config,
-          secrets,
-          data.password,
-          data.includeHistory ? this.history.query({limit:100001},100001).filter(m=>selected.config.profiles.some(p=>p.id===m.network)) : undefined,
-          selected.sections,
-        );
-        const file = await this.destination({
-          defaultPath: "HexDreams-backup.json",
-        });
-        if (file) fs.writeFileSync(file, contents, { mode: 0o600 });
-        return { ok: !!file };
+        if(this.backupBusy)throw Error('Ya hay un respaldo en curso.');this.backupBusy=true;
+        const progress=value=>this.emit(null,'backup-progress',{operationId:data.operationId,...value});
+        try{
+          const selected=require('./config-selection').exportConfig(this.getConfig(),data.sections);
+          if((data.includeHistory||data.includeSecrets)&&!selected.sections.includes('networks'))throw Error('Incluye redes para exportar el historial y las credenciales asociadas.');
+          const file=await this.destination({defaultPath:'HexDreams-backup.hdb',filters:[{name:'Respaldo HexDreams',extensions:['hdb']}]});if(!file)return{cancelled:true};
+          progress({phase:'Preparando respaldo',percent:0});
+          const secrets=data.includeSecrets?{vault:this.vault.exportValues(),encryption:this.crypto.targets,scripts:this.scripts.scripts}:null;
+          const ids=new Set(selected.config.profiles.map(p=>p.id));
+          const history=data.includeHistory?(function*(store){for(const row of store.exportRows())if(ids.has(row.network))yield row;})(this.history):null;
+          const result=await require('./backup-stream').exportFile(file,{config:selected.config,secrets,password:data.password,sections:selected.sections,history,logs:data.includeHistory?this.textLogs:null,progress});
+          progress({phase:'Respaldo exportado y verificado',percent:100});return{ok:true,...result,file};
+        }finally{this.backupBusy=false;}
       }
       case "backup.import": {
-        const file = await this.pick({
-          filters: [{ name: "Respaldo HexDreams IRC", extensions: ["json"] }],
-        });
-        if (!file) return { cancelled: true };
-        if (fs.statSync(file).size > 67108864)
-          throw new Error("Respaldo demasiado grande.");
-        const backup = await readBackup(
-          fs.readFileSync(file, "utf8"),
-          data.password,
-        );
+        if(this.backupBusy)throw Error('Ya hay un respaldo en curso.');this.backupBusy=true;
+        let backup;const progress=value=>this.emit(null,'backup-progress',{operationId:data.operationId,...value});
+        try{
+        const file=await this.pick({filters:[{name:'Respaldo HexDreams IRC',extensions:['hdb','json']}]});if(!file)return{cancelled:true};
+        progress({phase:'Leyendo y validando respaldo',percent:0});
+        backup=await require('./backup-stream').prepareFile(file,data.password,progress);
         const selectedSections=require('./config-selection').selection(data.sections);
         backup.config=require('./config-selection').importConfig(this.getConfig(),backup.config,selectedSections,backup.sections);
         if(!selectedSections.includes('networks'))delete backup.secrets;
-        if(!data.includeHistory)delete backup.history;
+        if(data.includeHistory&&!selectedSections.includes('networks'))throw Error('Incluye redes para restaurar el historial asociado.');
+        if(!data.includeHistory){delete backup.history;delete backup.historyFile;backup.historyCount=0;backup.logs=[];}
         if (backup.secrets) {
           if (
             !backup.secrets ||
@@ -1321,11 +1267,27 @@ class Runtime {
         if (
           !(await this.confirm(
             "¿Restaurar el respaldo?",
-            `Se restaurarán: ${selectedSections.join(', ')}. Las redes con el mismo identificador se actualizarán; las demás se conservan${backup.history ? '. Incluye historial ('+backup.history.length+' registros)' : ''}. Las conexiones se cerrarán.`,
+            `Se restaurarán: ${selectedSections.join(', ')}. Las redes con el mismo identificador se actualizarán; las demás se conservan${data.includeHistory ? '. Incluye historial ('+backup.historyCount+' mensajes y '+backup.logs.length+' archivos)' : ''}. Las conexiones se cerrarán.`,
           ))
         )
           return { cancelled: true };
+        this.restoringBackup=true;progress({phase:'Restaurando configuración',percent:5});
         this.sessions.close();
+        await Promise.allSettled([...this.queues.values()]);
+        const previousConfig=structuredClone(this.getConfig());
+        const rollbackSecrets=backup.secrets?{files:[this.vault.file,this.crypto.file,this.scripts.file].map(file=>({file,bytes:fs.existsSync(file)?fs.readFileSync(file):null})),targets:structuredClone(this.crypto.targets),scripts:structuredClone(this.scripts.scripts)}:null;
+        this.history.open();this.history.db.exec('BEGIN IMMEDIATE');const installed=[];
+        try{
+          if(data.includeHistory&&(backup.history||backup.historyFile)){
+            let restored=0;
+            const clearNetworks=new Set();
+            for await(const row of require('./backup-stream').messages(backup)){
+              if(!clearNetworks.has(row.network)){this.history.db.prepare('DELETE FROM messages WHERE network=?').run(row.network);clearNetworks.add(row.network);}
+              this.history.append(row.network,row);restored++;
+              if(restored%250===0){progress({phase:'Restaurando mensajes',current:restored,total:backup.historyCount,percent:10+Math.floor(70*restored/Math.max(1,backup.historyCount))});await require('./backup-stream').tick();}
+            }
+          }
+          let copiedLogs=0;for(const log of backup.logs){progress({phase:'Restaurando archivos de historial',current:copiedLogs,total:backup.logs.length,percent:80+Math.floor(15*copiedLogs/Math.max(1,backup.logs.length))});const target=path.join(this.textLogs.directory,...log.id.split('/')),rollback=target+'.'+require('node:crypto').randomUUID()+'.restore-old';fs.mkdirSync(path.dirname(target),{recursive:true});const existed=fs.existsSync(target);if(existed)fs.renameSync(target,rollback);installed.push({target,rollback,existed});await fs.promises.copyFile(log.file,target);copiedLogs++;}
         if (backup.secrets) {
           for (const [k, v] of Object.entries(
             backup.secrets.vault || backup.secrets,
@@ -1347,9 +1309,12 @@ class Runtime {
             await this.scripts.restart();
           }
         }
-        if(backup.history){this.history.open();this.history.db.exec('BEGIN IMMEDIATE');try{this.history.db.exec('DELETE FROM messages');for(const m of backup.history)this.history.append(m.network,m);this.history.db.exec('COMMIT');}catch(e){this.history.db.exec('ROLLBACK');throw e;}}
-        this.saveConfig(backup.config);
-        return { ok: true, reload: true };
+          this.saveConfig(backup.config);this.history.db.exec('COMMIT');this.beginRestore?.();
+        }catch(error){this.history.db.exec('ROLLBACK');if(rollbackSecrets){for(const item of rollbackSecrets.files){if(item.bytes)fs.writeFileSync(item.file,item.bytes,{mode:0o600});else fs.rmSync(item.file,{force:true});}this.vault.values=null;this.crypto.targets=rollbackSecrets.targets;this.scripts.scripts=rollbackSecrets.scripts;await this.scripts.restart();}for(const item of installed.reverse()){fs.rmSync(item.target,{force:true});if(item.existed)fs.renameSync(item.rollback,item.target);}this.saveConfig(previousConfig);throw error;}
+        for(const item of installed)if(item.existed)fs.rmSync(item.rollback,{force:true});
+        this.historyWriteFailure=null;progress({phase:'Restauración completada',percent:100});
+        return {ok:true,reload:true,rows:backup.historyCount,files:backup.logs.length};
+        }finally{backup?.cleanup?.();this.backupBusy=false;this.restoringBackup=false;}
       }
       case "filehost.upload": {
         if (!client?.filehost || !client.profile.tls)
