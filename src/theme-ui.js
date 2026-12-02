@@ -61,7 +61,9 @@
         Promise.resolve()
           .then(fn)
           .catch((e) => notify(e.message, true));
-      actions.append(b);
+      const saveAction = actions.querySelector('.commit-action');
+      if (saveAction && !b.classList.contains('commit-action')) actions.insertBefore(b, saveAction);
+      else actions.append(b);
       return b;
     };
     async function save() {

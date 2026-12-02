@@ -10,7 +10,14 @@ let framePending = false, lastMessageView = '', draggedItem = null, settingsSect
 const contextMenu = new DreamsDesktop.ContextMenu($('context-menu'), error => notify(error.message, true));
 const passwords = new Map();
 function fold(s) { return String(s).toLowerCase().replace(/[\[\]\\^]/g, c => ({ '[': '{', ']': '}', '\\': '|', '^': '~' })[c]); }
-function el(tag, className, text) { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; if(tag==='button'&&['Cerrar','Cancelar'].includes(text))n.setAttribute('aria-label',text); return n; }
+function el(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  if (tag === 'button' && /^(Guardar(?:\s|$)|Aceptar$)/.test(text || '')) n.classList.add('commit-action');
+  if (tag === 'button' && ['Cerrar', 'Cancelar'].includes(text)) n.setAttribute('aria-label', text);
+  return n;
+}
 function network(id) { return workspace.network(id); }
 function conversation(id, name = '*') { return workspace.conversation(id,name); }
 function selected() { return active ? conversation(active.id, active.target) : null; }

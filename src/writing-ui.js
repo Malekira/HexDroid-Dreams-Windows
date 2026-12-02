@@ -170,6 +170,7 @@
           to.value = r.to;
           matchCase.checked = r.matchCase;
           addButton.textContent = "Guardar";
+          addButton.classList.add("commit-action");
           to.dispatchEvent(new Event("input"));from.focus();
         };
         remove.onclick = () =>
@@ -179,6 +180,7 @@
             await commit({ dictionary: rules });
             editing = -1;
             addButton.textContent = "Añadir";
+            addButton.classList.remove("commit-action");
             draw();
           });
         DreamsFormatting.render(text,r.to);row.append(check, name, text, edit, remove);
@@ -216,6 +218,7 @@
         from.value = to.value = "";
         editing = -1;
         addButton.textContent = "Añadir";
+        addButton.classList.remove("commit-action");
         draw();
       });
     };
