@@ -335,12 +335,13 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByRole('button',{name:'Mencionar',exact:true}).click();
     await expect(page.locator('#message-input')).toHaveValue('Alice: ');
     await page.locator('#message-input').fill('');
-    await page.getByRole('button',{name:'Silenciar notificaciones',exact:true}).click();
-    await expect(page.getByRole('button',{name:'Activar notificaciones',exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'Activar notificaciones',exact:true}).click();
+    await page.getByRole('button',{name:'Silenciar',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Silenciar',exact:true})).toHaveAttribute('aria-pressed','true');
+    await page.getByRole('button',{name:'Silenciar',exact:true}).click();
     await page.getByRole('button',{name:'Ignorar',exact:true}).click();
-    await expect(page.getByRole('button',{name:'Dejar de ignorar',exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'Dejar de ignorar',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Ignorar',exact:true})).toHaveAttribute('aria-pressed','true');
+    await page.getByRole('button',{name:'Ignorar',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Ignorar',exact:true})).toHaveAttribute('aria-pressed','false');await expect(page.getByRole('button',{name:'Silenciar',exact:true})).toHaveAttribute('aria-pressed','false');
     await page.getByRole('button',{name:'Ampliar foto de Alice',exact:true}).click();
     await expect(page.locator('#photo-dialog .full-photo')).toBeVisible();
     const savedPhoto=path.join(root,'saved-photo.png');
