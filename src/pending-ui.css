@@ -26,3 +26,10 @@
 .script-editor-tools,#settings-dialog .theme-manager-actions{justify-content:flex-end;}
 .script-editor-tools .commit-action,.theme-manager-actions .commit-action{margin-inline-start:0;}
 .script-editor-tools .commit-action:not(.commit-action + .commit-action){margin-inline-start:auto;}
+
+/* Topic uses the same compact editing and preview proportions as Real name. */
+#room-settings-dialog .room-topic-editor{min-height:31px;max-height:90px;padding:6px 9px;font-size:13px;line-height:1.4;}
+#room-settings-dialog .room-topic-source{width:100%;min-height:42px;max-height:90px;padding:6px 9px;font:12px/1.4 Consolas,monospace;resize:vertical;}
+#room-settings-dialog .room-topic-preview{min-height:0;max-height:52px;margin:3px 0 0;padding:6px 9px;font-size:12px;line-height:1.4;border:1px dashed var(--border);border-radius:5px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;}
+#room-settings-dialog .room-topic-code-help{display:block;font-size:11px;line-height:1.3;margin:3px 0;}
+#room-settings-dialog .room-topic-code-help[hidden],#room-settings-dialog .room-topic-editor[hidden],#room-settings-dialog .room-topic-source[hidden]{display:none;}

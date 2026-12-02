@@ -568,9 +568,15 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     for(const socket of sockets)socket.write(':local 353 Dreamer = #dreams :@Dreamer!u@local @Alice!ident@host\r\n');
     await page.getByRole('button',{name:'Configuración de sala',exact:true}).click();
     const roomPanel=page.locator('#room-settings-dialog');await expect(roomPanel.getByRole('checkbox',{name:'Solo mensajes de miembros',exact:true})).toBeChecked();
-    await roomPanel.getByRole('textbox',{name:'Topic de la sala',exact:true}).evaluate(n=>{n.value='\x02\x0313,01Topic 🌸\x02\x0f';n.dispatchEvent(new Event('input'));});
+    await roomPanel.getByRole('textbox',{name:'Topic de la sala',exact:true}).evaluate(n=>{n.select();const data=new DataTransfer();data.setData('text/plain','\x02\x0313,01Topic 🌸\x02\x0f');n.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));});
     await expect(roomPanel.locator('.room-topic-editor')).toHaveText('Topic 🌸');await roomPanel.getByRole('button',{name:'Aplicar topic',exact:true}).click();
     await expect.poll(()=>received.includes('TOPIC #dreams :\x02\x0313,01Topic 🌸\x0f')).toBe(true);await expect(page.locator('#conversation-subtitle')).toHaveText('Topic 🌸');
+    await roomPanel.getByRole('button',{name:'Códigos',exact:true}).click();
+    const topicCodes=roomPanel.getByRole('textbox',{name:'Topic con códigos IRC',exact:true});
+    await expect(topicCodes).toHaveValue('\\x02\\x0313,01Topic 🌸\\x0f');
+    await topicCodes.fill('\\x0309Topic numérico\\x0f');await expect(roomPanel.locator('.room-topic-preview')).toHaveText('Topic numérico');
+    await roomPanel.getByRole('button',{name:'Aplicar topic',exact:true}).click();await expect.poll(()=>received.includes('TOPIC #dreams :\x0309Topic numérico\x0f')).toBe(true);
+    await roomPanel.getByRole('button',{name:'Códigos',exact:true}).click();
     await roomPanel.getByRole('checkbox',{name:'Auto-voz',exact:true}).check();await roomPanel.getByRole('button',{name:'Aplicar mis modos',exact:true}).click();await expect(roomPanel).toContainText('Preferencias guardadas');
     expect(await page.evaluate(async()=>{const r=await window.dreams.advanced('room.settings.get',{network:active.id,channel:'#dreams'});return r.preferences.autoVoice;})).toBe(true);
     await roomPanel.getByRole('button',{name:'Cerrar',exact:true}).click();
