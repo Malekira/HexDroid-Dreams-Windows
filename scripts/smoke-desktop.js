@@ -31,6 +31,8 @@ async function run() {
         if(line.startsWith('CAP REQ :'))socket.write(':local CAP Dreamer ACK :'+line.slice(9)+'\r\n');
         if(line.startsWith('METADATA * SET avatar')){avatar=line.includes(' :')?line.split(' :')[1]:'';socket.write(':local METADATA Dreamer avatar * :'+avatar+'\r\n');}
         if(line==='METADATA * GET avatar')socket.write(':local 761 Dreamer Dreamer avatar * :'+avatar+'\r\n');
+        if(line.startsWith('ISON '))socket.write(':local 303 Dreamer :'+line.slice(5)+'\r\n');
+        if(line.startsWith('USERHOST '))socket.write(':local 302 Dreamer :'+line.slice(9).split(' ').map(nick=>nick+'=+ident@host').join(' ')+'\r\n');
         if(line.startsWith('MONITOR + '))socket.write(':local 730 Dreamer :'+line.slice(10).split(',').map(nick=>nick+'!ident@host').join(',')+'\r\n');
         if (line.startsWith('USER ')) socket.write(':local 001 Dreamer :Welcome\r\n:local 005 Dreamer MONITOR=100 TOPICLEN=300 :supported\r\nPING :desktop-test\r\n');
         if (line === 'JOIN #dreams') socket.write(':Dreamer!u@local JOIN :#dreams\r\n:local 332 Dreamer #dreams :Topic de prueba\r\n:local 353 Dreamer = #dreams :Dreamer!u@local @Alice!ident@host\r\n:Alice!u@local PRIVMSG #dreams :Desktop IPC works\r\n');
