@@ -11,7 +11,7 @@ function decode(m){
  case 'PART':return{...base,kind:'part',source:'PART',channel:p[0]};
  case 'KICK':return{nick:p[1],kind:'part',source:'KICK',channel:p[0]};
  case '352':return{kind:'seen',source:'WHO',channel:p[1],ident:p[2],host:p[3],nick:p[5],realName:(p[7]||'').replace(/^\d+ /,'')};
- case '354':if(['152','153'].includes(p[1])&&p.length>=9)return{kind:'seen',source:'WHOX',channel:p[2],ident:p[3],host:p[4],nick:p[5],account:['0','*'].includes(p[7])?'':p[7],realName:p.at(-1)};return null;
+ case '354':if(['152','153','154'].includes(p[1])&&p.length>=9)return{kind:'seen',source:'WHOX',channel:p[2],ident:p[3],host:p[4],nick:p[5],account:['0','*'].includes(p[7])?'':p[7],realName:p.at(-1)};return null;
  case '311':return{kind:'seen',source:'WHOIS',nick:p[1],ident:p[2],host:p[3],realName:p[5]};
  case '330':return{kind:'seen',source:'WHOIS ACCOUNT',nick:p[1],account:p[2]};
  case '318':return{kind:'query-end',source:'318',nick:p[1]};

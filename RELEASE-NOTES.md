@@ -1,13 +1,9 @@
-# HexDreams IRC 0.40.0-beta.25 · Perfiles, avisos y privados aceptados
+# HexDreams IRC 0.40.0-beta.26 · Host de Notify
 
-Los dos indicadores usan el mismo estilo neutro sin avisos y toman color al tener notificaciones sin leer: amarillo para la campana y rojo para Notify/Seguimiento. El segundo indicador usa un símbolo de advertencia. Su registro muestra fecha y hora, tipo y nick, detalle y botón de acceso, sin columna de red ni sala, con el mismo formato de filas que Notificaciones.
+Se refuerza la recuperación del host/vhost de Notify: cuando USERHOST responde vacío, no está disponible o agota su espera, se consulta WHO/WHOX para ese nick. Estas consultas no bloquean el chat ni se muestran como respuestas manuales en Status. Notify no emite WHOIS automáticos.
 
-En Mis modos, Bajar @, Subir @ y Aplicar quedan apilados a la derecha. Se corrige la X del encabezado del panel de sala. El perfil propio de una sala con permisos de moderación muestra Subir/Bajar @, incluso después de quitarse +o durante esa estancia.
+Se reutilizan los hosts confirmados que llegan por mensajes, WHO, WHOX y consultas WHOIS manuales. Si un aviso había quedado como host no disponible, su registro de Notify y el del indicador de advertencia se actualizan al obtener el host, sin crear otra notificación ni cambiar el contador de no leídos. La actualización queda limitada a la misma red y a la misma presencia del usuario, para no atribuir un host a otra persona que reutilice el nick.
 
-Las acciones del perfil se ordenan y acortan: Abrir PV, Notify, Ignorar, Silenciar, Mencionar y WHOIS. Notify reemplaza la etiqueta Seguir conexión y mantiene su función de seguir entradas/salidas.
+El host permanece en los avisos y registros; no se agrega al listado lateral. Se conserva el último host confirmado para avisar las salidas. No hace falta cambiar listas de Notify ni reimportar addons.
 
-Si una consulta WHOIS recibe que el nick no existe, se solicita WHOWAS una sola vez en la misma red y con el mismo destino de resultados. El perfil identifica los datos como históricos y muestra si no hay registros anteriores.
-
-Las salidas privadas de addons mIRC se guardan en el historial. Al aceptar un privado pendiente reproducido por el addon, sus mensajes se guardan con el remitente, la hora, los colores y el tipo de acción originales, además de los separadores del bloque. Los mensajes retenidos no se guardan antes de aceptarlos. No hace falta reimportar el addon v92.
-
-Incluye los respaldos con progreso, historial HTML, favoritos y controles de operador de beta.24. Portable Windows x64: extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan configuración, historiales y addons existentes.
+Incluye los cambios de beta.25. Portable Windows x64: extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan configuración, historiales y addons existentes.

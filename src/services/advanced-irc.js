@@ -612,7 +612,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       // Reuse the actual IRC prefix in the session cache; do not issue WHO/WHOIS.
       if(c==='PRIVMSG'||c==='NOTICE'){
         const mask=/^[^!]+!([^@]+)@(.+)$/.exec(m.prefix||'');
-        if(mask)this.identityCache.observe({kind:'seen',nick:m.nick,ident:mask[1],host:mask[2],channel:/^[#&+!]/.test(p[0]||'')?p[0]:''});
+        if(mask){const identity={kind:'seen',source:c,nick:m.nick,ident:mask[1],host:mask[2],channel:/^[#&+!]/.test(p[0]||'')?p[0]:''};this.identityCache.observe(identity);this.presence.observeIdentity(identity);}
       }
       this.clones.observe(m);
       if (c === "CHGHOST") this.clones.schedule();

@@ -34,14 +34,16 @@ class Presence {
     this.client = client;
     this.names = normalizeNotify(names);
     this.privateNames=[];
-    this.states = new Map();this.identities=new Map();this.unknownHosts=new Set();
+    this.states = new Map();this.identities=new Map();this.unknownHosts=new Set();this.epochs=new Map();this.unavailableEpochs=new Set();this.epochPrefix=require('node:crypto').randomUUID();this.epochSequence=0;
     this.aliases = new Map();
     this.pending = [];
     this.monitor = false;
     this.monitorLimit = Infinity;
     this.monitored = new Set();
-    this.hosts=new (require('./presence-hosts').PresenceHosts)(client,{learn:(nick,identity)=>this.remember(nick,identity),complete:(event,identity)=>{if(!(event.watched||[event.nick]).some(n=>this.names.some(w=>fold(w)===fold(n))))return;if(!identity?.host)this.client.emit('user-state',{nick:event.currentNick||event.newNick||event.nick,hostUnavailable:true});if(!event.initial&&!event.duplicate&&!event.renamed){const {type,...data}=event;this.client.emit('presence-notification',{...data,eventType:type,...(identity||{}),hostPending:false,notificationOnly:true,hostUnavailable:!identity?.host});}}});
+    this.hosts=new (require('./presence-hosts').PresenceHosts)(client,{learn:(nick,identity)=>this.remember(nick,identity),complete:(event,identity)=>{if(!(event.watched||[event.nick]).some(n=>this.names.some(w=>fold(w)===fold(n))))return;if(!identity?.host)this.markUnavailable(event);
+if(!identity?.host)this.client.emit('user-state',{nick:event.currentNick||event.newNick||event.nick,hostUnavailable:true});if(!event.initial&&!event.duplicate&&!event.renamed){const {type,...data}=event;this.client.emit('presence-notification',{...data,eventType:type,...(identity||{}),hostPending:false,notificationOnly:true,hostUnavailable:!identity?.host});}}});
   }
+  markUnavailable(event){if(event.presenceKey&&!event.initial&&!event.privateOnly){this.unavailableEpochs.add(event.presenceKey);if(this.unavailableEpochs.size>2000)this.unavailableEpochs.delete(this.unavailableEpochs.values().next().value);}}
   trackedNames(){return [...new Map([...this.names,...this.privateNames].map(name=>[fold(name),name])).values()];}
   watchPrivates(names){
     if(!Array.isArray(names)||names.length>500)throw new Error('Lista de privados no válida.');
@@ -120,18 +122,19 @@ class Presence {
       this.pending.push({ names: m[1].split(/ +/), time: Date.now(), background:this.polling===true });
     }
   }
-  observeIdentity(row){if(!this.trackedNames().some(n=>fold(this.aliases.get(fold(n))||n)===fold(row.nick)))return;const old=this.identities.get(fold(row.nick));if(old?.host===row.host&&old?.ident===(row.ident||'')&&!this.unknownHosts.has(fold(row.nick)))return;this.remember(row.nick,{host:row.host,ident:row.ident||'',source:row.source||'Datos recibidos'});}
-  remember(nick,identity){this.unknownHosts.delete(fold(nick));this.identities.set(fold(nick),identity);if(this.client.userStates){this.client.userStates.set(fold(nick),{...(this.client.userStates.get(fold(nick))||{}),...identity});this.client.emit('user-state',{nick,...identity});}this.hosts.resolve(nick,identity);}
+  observeIdentity(row){if(!row.host||row.host==='*')return;if(!this.trackedNames().some(n=>fold(this.aliases.get(fold(n))||n)===fold(row.nick)))return;const old=this.identities.get(fold(row.nick));if(old?.host===row.host&&old?.ident===(row.ident||'')&&!this.unknownHosts.has(fold(row.nick)))return;this.remember(row.nick,{host:row.host,ident:row.ident||'',source:row.source||'Datos recibidos'});}
+  remember(nick,identity){identity={...identity,hostUnavailable:false};this.unknownHosts.delete(fold(nick));this.identities.set(fold(nick),identity);if(this.client.userStates){this.client.userStates.set(fold(nick),{...(this.client.userStates.get(fold(nick))||{}),...identity});this.client.emit('user-state',{nick,...identity});}this.hosts.resolve(nick,identity);const presenceKey=this.epochs.get(fold(nick));if(presenceKey&&identity?.host&&this.unavailableEpochs.delete(presenceKey))this.client.emit('presence-identity',{nick,presenceKey,...identity});}
   known(nick){if(this.unknownHosts.has(fold(nick)))return {};const own=this.identities.get(fold(nick));if(own?.host)return own;const state=this.client.userStates?.get(fold(nick)),cached=this.client.identityCache?.rows?.get(fold(nick));const row=state?.host?state:cached?.host?cached:null;return row?{ident:row.ident||'',host:row.host,source:'Datos recibidos'}:{};}
   announce(type,event,nick,lookup){
     if(event.privateOnly||event.host){this.client.emit(type,event);return;}
-    if(!lookup||this.hosts.disabled){this.client.emit(type,{...event,hostUnavailable:true});return;}
+    if(!lookup||this.hosts.disabled){this.markUnavailable(event);this.client.emit(type,{...event,hostUnavailable:true});return;}
     const data={...event,time:event.time||new Date().toISOString()};
     this.client.emit(type,{...data,hostPending:true});
     this.hosts.defer(nick,{...data,type},lookup);
   }
   update(nick, online, options = {}) {
     const keyNick=fold(nick),before=this.trackedNames().filter(n=>fold(this.aliases.get(fold(n))||n)===keyNick);
+    if(online&&before.length&&!before.some(n=>this.states.get(fold(n))===true))this.epochs.set(keyNick,this.epochPrefix+':'+(++this.epochSequence));
     if(online&&!/^[^!\s]+![^@\s]+@[^\s,]+$/.test(options.mask||'')&&before.length&&!before.some(n=>this.states.get(fold(n))===true)){this.unknownHosts.add(keyNick);this.identities.delete(keyNick);}
     if(options.mask){const match=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(options.mask);if(match){const identity={ident:match[1],host:match[2],source:options.source||'MONITOR'};this.remember(nick,identity);}}
     if(!online)this.hosts.cancel(nick);
@@ -148,7 +151,7 @@ class Presence {
       this.states.set(key, online);
       const currentNick = this.aliases.get(key) || name;
       this.announce("presence", {
-        nick: name,...identity,
+        nick: name,...identity,presenceKey:this.epochs.get(keyNick),
         online,
         initial:initial&&!(options.observed&&this.privateNames.some(n=>fold(n)===key)),
         privateOnly:!this.names.some(n=>fold(n)===key),privateWatch:this.privateNames.some(n=>fold(n)===key),
@@ -171,6 +174,7 @@ class Presence {
     if (m.command === "JOIN") this.update(m.nick, true,{observed:true,mask:m.prefix,source:'JOIN'});
     if (m.command === "QUIT") this.update(m.nick, false,{observed:true,mask:m.prefix,source:'QUIT'});
     if (m.command === "NICK" && m.nick !== p[0]) {
+      const epoch=this.epochs.get(fold(m.nick));if(epoch){this.epochs.delete(fold(m.nick));this.epochs.set(fold(p[0]),epoch);}
       const mask=/^[^!\s]+!([^@\s]+)@([^\s,]+)$/.exec(m.prefix||'');
       const identity=mask?{ident:mask[1],host:mask[2],source:'NICK'}:this.known(m.nick);if(identity?.host){this.hosts.resolve(m.nick,identity);this.unknownHosts.delete(fold(p[0]));this.identities.delete(fold(m.nick));this.identities.set(fold(p[0]),identity);}else{this.hosts.cancel(m.nick);this.unknownHosts.add(fold(p[0]));}
       const matches = this.trackedNames().filter(
@@ -184,7 +188,7 @@ class Presence {
       if (matches.length)
         this.announce("presence-nick", {
           nick: matches[0],
-          watched: matches,privateOnly:matches.every(name=>!this.names.some(n=>fold(n)===fold(name))),
+          presenceKey:this.epochs.get(fold(p[0])),watched: matches,privateOnly:matches.every(name=>!this.names.some(n=>fold(n)===fold(name))),
           ...(identity||{}),old: m.nick,
           newNick: p[0],
           guest: /^Guest[0-9]+$/i.test(p[0]),
@@ -241,7 +245,7 @@ class Presence {
     clearInterval(this.timer);
     this.hosts.stop();
     this.pending = [];
-    this.states.clear();this.identities.clear();this.unknownHosts.clear();this.lastRecoveryAt=0;this.privateNames=[];this.needsPrivatePoll=false;
+    this.states.clear();this.identities.clear();this.unknownHosts.clear();this.epochs.clear();this.unavailableEpochs.clear();this.epochPrefix=require('node:crypto').randomUUID();this.lastRecoveryAt=0;this.privateNames=[];this.needsPrivatePoll=false;
     this.aliases.clear();
   }
 }

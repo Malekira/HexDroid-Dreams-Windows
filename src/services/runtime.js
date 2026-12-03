@@ -253,6 +253,12 @@ class Runtime {
   enqueue(id,type,data){if(this.closed)return;if(type==='delivery'){this.emit(id,type,data);return;}const previous=this.queues.get(id)||Promise.resolve(),next=previous.then(()=>this.receive(id,type,data)).catch(e=>this.emit(id,'problem',{text:e.message}));this.queues.set(id,next);}
   async receive(id, type, data) {
     if(this.closed)return;
+    if(type==='presence-identity'){
+      if(!data.host||!data.presenceKey)return;
+      const address=' ('+(data.ident?data.ident+'@':'')+data.host+')';
+      for(const entry of this.watchNotificationLog||[])if(entry.network===id&&entry.kind==='notify'&&entry.presenceKey===data.presenceKey&&!entry.host){entry.host=data.host;entry.ident=data.ident;entry.text=entry.text.replace(' (host no disponible)',address);this.emit(id,'watch-notification-update',{entry:{...entry}});}
+      this.emit(id,'notify-host-update',{presenceKey:data.presenceKey,host:data.host,ident:data.ident,address});return;
+    }
     if(type==='presence-notification'){if(!['presence','presence-nick'].includes(data.eventType))return;type=data.eventType;}
     if(type==='invitation'){Runtime.prototype.invitation.call(this,id,data);return;}
     this.roomSettings?.observe(id,type,data);
@@ -310,7 +316,7 @@ class Runtime {
       const s=this.getConfig().settings,renamed=type==='presence-nick',kind=renamed?'nick':data.online?'online':'offline';
       if(!(s.mutedUsers?.[id]||[]).some(n=>[data.nick,data.old,data.newNick].some(name=>name&&require('../irc').fold(n)===require('../irc').fold(name)))){
         const text=renamed?data.old+' → '+data.newNick:data.nick+(data.online?' se conectó':' se desconectó'),name=this.getConfig().profiles?.find(p=>p.id===id)?.name||id;
-        const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';Runtime.prototype.recordWatch.call(this,id,{kind:'notify',nick:data.newNick||data.currentNick||data.nick,text:'Notify · '+name+' · '+text+address+(data.guest?' · Cambio a nick Guest; motivo no confirmado por la red.':''),host:data.host,ident:data.ident,guest:data.guest===true,time:data.time});
+        const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';Runtime.prototype.recordWatch.call(this,id,{kind:'notify',nick:data.newNick||data.currentNick||data.nick,text:'Notify · '+name+' · '+text+address+(data.guest?' · Cambio a nick Guest; motivo no confirmado por la red.':''),host:data.host,ident:data.ident,guest:data.guest===true,time:data.time,presenceKey:data.presenceKey});
         if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Notify · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,hostUnavailable:data.hostUnavailable,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
         if(s.notifications!==false&&s.notifyPresence!==false&&(renamed?s.notifyNickChanges!==false:data.online||s.notifyPresenceOffline!==false)){
           if(s.notifyPresenceSound!==false)this.electron.shell.beep();
