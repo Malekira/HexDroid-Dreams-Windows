@@ -556,7 +556,6 @@
       button("Actualizar transferencias", () => show());
     } else if (section === "scripts") {
       note("Los scripts se activan automáticamente al importarlos o crearlos.");
-      button("Abrir carpeta de scripts",()=>call("script.folder"));
       function tableSection(title,scripts,compatible){
         const group=el('section','scripts-group'),toolbar=el('div','scripts-group-toolbar'),heading=el('h3','',title);toolbar.append(heading);group.append(toolbar);body.append(group);
         if(compatible){
@@ -582,6 +581,7 @@
       }
       tableSection('Scripts .hex',state.scripts||[],false);
       tableSection('Scripts compatibles',state.mircScripts||[],true);
+      const folderActions=el('div','scripts-folder-actions');body.append(folderActions);button('Abrir carpeta de scripts',()=>call('script.folder'),folderActions);
     } else if (section === "backup") {
       note('Elige qué apartados exportar o restaurar en una ventana aparte.');
       button('Exportar configuración',()=>window.openDreamsBackup('export'));
@@ -798,6 +798,7 @@
     const identity=m=>m.messageId?'server:'+m.messageId:m.clientId?'client:'+m.clientId:JSON.stringify([m.nick||'',m.text||'',Number(new Date(m.time)),!!m.event,!!m.action]);
     call("history.search",{network:id,target,limit,recentConversation:true,messagesOnly:c.kind==='channel'}).then(rows=>{
       if(networks.get(id)!==n||n.conversations.get(fold(target))!==c||historyLoaded.get(c)!==request)return;
+      if(!Array.isArray(rows))throw Error('Respuesta de historial no válida.');
       const live=c.messages.filter(m=>!m.localHistory),counts=new Map();for(const m of live){const key=identity(m);counts.set(key,(counts.get(key)||0)+1);}
       const saved={unread:c.unread,mentions:c.mentions,firstUnreadId:c.firstUnreadId,activityUntil:c.activityUntil,mentionUntil:c.mentionUntil};c.messages=[];
       for(const m of rows){const key=identity(m),count=counts.get(key)||0;if(count){counts.set(key,count-1);continue;}workspace.addMessage(id,target,{...m,historical:true,localHistory:true,own:!!m.own,action:!!m.action});}

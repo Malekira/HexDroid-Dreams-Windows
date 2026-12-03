@@ -289,8 +289,10 @@
       return text;
     }
   }
+  function mergeDictionary(current,incoming){const key=row=>row.matchCase?row.from:row.from.toLocaleLowerCase(),rows=validate({dictionary:current}).dictionary;for(const row of incoming){const at=rows.findIndex(old=>key(old)===key(row));if(at<0)rows.push(row);else rows[at]=row;}if(rows.length>500)throw Error('El diccionario combinado supera las 500 entradas.');const result=validate({dictionary:rows}).dictionary;if(result.length!==rows.length)throw Error('El diccionario contiene entradas incompatibles.');return result;}
   return {
     validate,
+    mergeDictionary,
     replaceWords,
     nickText,
     prefix,

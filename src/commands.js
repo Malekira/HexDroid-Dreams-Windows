@@ -66,6 +66,7 @@ function executeInput(client, target, text, emit = () => {}) {
     token(to, "Destino");
     if(!require("./formatting").plain(body).trim())return;
     if (command === "msg") client.sendMessage(to, body);
+    else if(client.sendNotice)client.sendNotice(to,body,{originTarget:target});
     else {
       client.sendRaw(`NOTICE ${to} :${body}`);
       emit("message", {
@@ -74,6 +75,7 @@ function executeInput(client, target, text, emit = () => {}) {
         nick: client.nick,
         own: true,
         notice: true,
+        originTarget:target,
       });
     }
   } else if (command === "part")

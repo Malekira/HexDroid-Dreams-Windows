@@ -98,6 +98,13 @@
     document.querySelector(".user-search").hidden = false;
     document.querySelector(".users-hint").hidden = false;
   }
+  function openInvite(id,nick){
+    const n=network(id),rooms=[...n.conversations.values()].filter(c=>c.kind==='channel'&&c.joined);
+    if(n.state!=='connected'||!rooms.length)throw Error('Entrá en una sala de esta red para invitar al usuario.');
+    const {dialog,body}=floating('profile-invite-dialog','Invitar a '+nick,true),label=el('label','','Sala'),select=el('select'),feedback=el('p','form-error');select.setAttribute('aria-label','Sala de la invitación');
+    for(const c of rooms){const option=el('option','',c.name);option.value=c.name;select.append(option);}if(active?.id===id&&selected()?.kind==='channel')select.value=selected().name;
+    label.append(select);body.append(label,feedback);const send=button('Invitar',async()=>{send.disabled=true;try{await call('user.invite',{network:id,nick,channel:select.value});dialog.close();dialog.remove();notify('Invitación enviada a '+nick+'.');}catch(error){feedback.textContent=error.message;}finally{send.disabled=false;}},body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+  }
   function showProfile() {
     if (!viewing) return;
     const { id, nick, details } = viewing;
@@ -242,9 +249,10 @@
     button("WHOIS", () => window.openDreamsWhois(id, nick), userPanel);
     const actions = el("div", "profile-action-buttons");
     const profileButtons=[...userPanel.children].filter(n=>n.tagName==='BUTTON'&&n!==userPanel.firstElementChild&&!n.classList.contains('profile-photo-button'));
-    for(const index of [3,4,1,2,0,5])if(profileButtons[index])actions.append(profileButtons[index]);
+    for(const index of [3,4,0,1,5,2])if(profileButtons[index])actions.append(profileButtons[index]);
     profileButtons[1]?.setAttribute('aria-pressed',String(ignored));profileButtons[2]?.setAttribute('aria-pressed',String(muted));profileButtons[4]?.setAttribute('aria-pressed',String(NotifyPolicy.entries(config).some(r=>r.list===id&&fold(r.nick)===fold(nick))));
     userPanel.append(actions);
+    const invite=button('Invitar',()=>openInvite(id,nick),actions);invite.classList.add('profile-invite');invite.disabled=own||network(id).state!=='connected'||![...network(id).conversations.values()].some(c=>c.kind==='channel'&&c.joined);
     if (viewing.floating) {
       userPanel.append(list);
       if(details.lines?.length){const full=el('details','whois-full'),head=el('summary','','Respuesta WHOIS completa'),text=el('pre');head.title='Todos los datos enviados por el servidor';text.textContent=details.lines.join('\n');full.append(head,text);userPanel.append(full);}

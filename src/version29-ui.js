@@ -48,5 +48,6 @@
   const header=renderHeader;renderHeader=function(...args){const r=header(...args);strip();return r;};
   const side=renderSidebar;renderSidebar=function(...args){const r=side(...args);update();drawEntries();return r;};
   document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.ctrlKey&&!e.shiftKey&&e.target.matches('.mdi-composer textarea')){e.preventDefault();e.stopImmediatePropagation();e.target.closest('.mdi-window').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));const input=$('message-input');input.value=e.target.value;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true,bubbles:true}));}},true);
+  window.refreshDreamsWritingMenus=update;
   update();
 })();

@@ -3,9 +3,10 @@ const channel = (t) => /^[#&+!]/.test(t || "");
 function destinations(data, settings, active) {
   const routes = settings.noticeDestinations || ["original"],
     out = new Set();
-  if (routes.includes("original")) out.add(data.target);
+  if (routes.includes("original")) out.add(data.own?(data.originTarget||active?.target||"*"):data.target);
   if (routes.includes("private")) {
     if (data.target === "*") out.add("*");
+    else if (data.own) out.add(data.target);
     else if (data.nick) out.add(data.nick);
   }
   if (routes.includes("room")) {

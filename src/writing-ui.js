@@ -108,6 +108,7 @@
       host.append(l);
       return i;
     }
+    if(sectionMode!=='nick'){const exchange=el('div','dictionary-file-actions');for(const [label,action]of [['Importar diccionario…','import'],['Exportar diccionario…','export']]){const b=el('button','secondary',label);b.type='button';b.onclick=()=>run(async()=>{await saveQueue.catch(()=>{});const r=await api.advanced('dictionary.'+action);if(r?.error)throw Error(r.error);if(r.cancelled)return;if(action==='import'){config.settings.dictionary=r.dictionary;window.renderDreamsWritingSettings(parent,sectionMode);applySettings();render();notify('Diccionario importado: '+r.imported+' entradas.');}else notify('Diccionario exportado.');});exchange.append(b);}parent.append(exchange);}
     const enabled = field(
       "Activar diccionario",
       "checkbox",

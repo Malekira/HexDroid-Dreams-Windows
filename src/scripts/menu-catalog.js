@@ -1,6 +1,6 @@
 'use strict';
 const {parse}=require('./interpreter');
-const locations=['Archivo','Ver','Comandos','Salas','Scripts','Juegos','Ayuda','Apariencia','Ventanas'];
+const locations=['Herramientas','Archivo','Ver','Comandos','Salas','Scripts','Juegos','Ayuda','Apariencia','Ventanas'];
 function menuCatalog(source){
  const aliases=new Set(parse(source).map(n=>/^alias\s+(?:-l\s+)?([a-z][a-z0-9_.-]*)$/i.exec(n.header)?.[1].toLowerCase()).filter(Boolean));
  const out=[];

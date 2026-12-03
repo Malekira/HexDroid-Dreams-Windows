@@ -1087,7 +1087,6 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         };
         if (
           !data.historical &&
-          !data.notice &&
           (own ||
             [...this.pendingEcho.values()].some(
               (item) => fold(item.message.nick) === fold(m.nick),
@@ -1100,6 +1099,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             ([, v]) =>
               fold(v.target) === fold(data.target) &&
               !!v.action === !!data.action &&
+              !!v.notice === !!data.notice &&
               (own || fold(v.message.nick) === fold(m.nick)),
           );
           const plain = require("../formatting").plain;
@@ -1252,6 +1252,13 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if (pending && frames.length)
         this.trackEcho(clientId, { target, wire: frames[0], action, message, noEcho:!!options.noEcho });
       if (!options.noEcho) this.emit("message", message);
+    }
+    sendNotice(target,text,options={}){
+      if(!this.ready)throw Error('Espera a que termine la conexión.');token(target,'Destino');cleanText(text);if(options.originTarget)token(options.originTarget,'Origen');text=require('../service-targets').plain(target,text);if(!require('../formatting').plain(text).trim())return;
+      const clientId=crypto.randomUUID(),pending=this.capabilities.has('echo-message'),message={target,nick:this.nick,text,notice:true,own:true,time:new Date().toISOString(),originTarget:options.originTarget,clientId,pending};
+      if(pending)this.trackEcho(clientId,{target,wire:text,notice:true,action:false,message});
+      try{this.sendTagged('NOTICE '+target+' :'+text,pending&&this.capabilities.has('labeled-response')?{label:clientId}:{});}catch(error){const item=this.pendingEcho.get(clientId);if(item){clearTimeout(item.timer);clearTimeout(item.expires);this.pendingEcho.delete(clientId);}throw error;}
+      this.emit('message',message);
     }
     sendMultiline(target, lines) {
       if (!this.ready) throw new Error("Conecta primero esta red.");

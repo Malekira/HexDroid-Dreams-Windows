@@ -223,6 +223,15 @@ async function run() {
     console.log('Prueba Electron: diccionario, nick completion y minimización');
     await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Nick completion',exact:true}).click();await page.getByRole('checkbox',{name:'Personalizar nick completion',exact:true}).check();await expect.poll(()=>page.evaluate(async()=>(await window.dreams.load()).settings.nickCompletion.enabled)).toBe(true);await page.getByRole('button',{name:'Listo',exact:true}).click();
     await page.evaluate(async()=>{config.settings.dictionaryEnabled=true;config.settings.dictionary=[{from:'XDD',to:'😂',enabled:true,matchCase:false}];config.settings.nickCompletion={enabled:true,template:'👋 {nick} 💜',color:'#123abc',bold:true};await persist();});
+    console.log('Prueba Electron: intercambio de diccionario e invitación en la red activa');
+    const dictionaryFile=path.join(root,'dictionary.json');
+    await app.evaluate(({dialog},file)=>{global.__dictionarySave=dialog.showSaveDialog;global.__dictionaryOpen=dialog.showOpenDialog;dialog.showSaveDialog=async()=>({canceled:false,filePath:file});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},dictionaryFile);
+    try{
+      await page.evaluate(()=>window.dreams.advanced('dictionary.export',{}));expect(JSON.parse(fs.readFileSync(dictionaryFile,'utf8')).entries[0].from).toBe('XDD');
+      await page.evaluate(async()=>{config.settings.dictionary=[];await persist();const result=await window.dreams.advanced('dictionary.import',{});config.settings.dictionary=result.dictionary;});
+      expect(await page.evaluate(async()=>(await window.dreams.load()).settings.dictionary[0].to)).toBe('😂');
+    }finally{await app.evaluate(({dialog})=>{dialog.showSaveDialog=global.__dictionarySave;dialog.showOpenDialog=global.__dictionaryOpen;});}
+    await page.evaluate(()=>window.dreams.advanced('user.invite',{network:active.id,nick:'Alice',channel:'#dreams'}));await expect.poll(()=>received.includes('INVITE Alice #dreams')).toBe(true);
     await page.locator('#message-input').fill('XDD ');await expect(page.locator('#message-input')).toHaveValue('😂 ');await page.locator('#message-input').press('Enter');await expect.poll(()=>received.includes('PRIVMSG #dreams :😂 ')).toBe(true);
     await page.locator('#message-input').fill('Al');await page.locator('#message-input').press('Tab');await expect(page.locator('#message-input')).toHaveValue('👋 Alice 💜 ');await page.getByRole('button',{name:'Minimizar ventana #dreams',exact:true}).click();await page.getByRole('button',{name:'Restaurar conversación #dreams',exact:true}).click();await expect(page.locator('#message-input')).toHaveValue('👋 Alice 💜 ');await page.locator('#message-input').press('Enter');await expect.poll(()=>received.includes('PRIVMSG #dreams :\x0f\x02\x0302👋 Alice 💜\x0f ')).toBe(true);
     await page.evaluate(async()=>{config.settings.nickCompletion={enabled:true,template:'✨ {nick} 💜',colorMode:'rainbow',color:'#db0abf'};await persist();});await page.locator('#message-input').fill('Al');await page.locator('#message-input').press('Tab');await page.locator('#message-input').press('Enter');
@@ -439,7 +448,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByRole('button',{name:'Guardar colores del entorno',exact:true}).click();
     await expect(page.locator('html')).toHaveCSS('--bg','#123456');
     await page.locator('.advanced-dialog .dialog-header button').click();
-    await expect(page.getByRole('button',{name:'Herramientas',exact:true})).toHaveCount(0);
+    await expect(page.locator('.menubar .tools-menu>summary')).toHaveText('Herramientas');
     await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Tema',{exact:true}).selectOption('dark');await page.getByRole('button',{name:'Aplicar',exact:true}).click();await page.locator('#settings-dialog .dialog-header button').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
     await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Tema',{exact:true}).selectOption('light');await page.getByRole('button',{name:'Aplicar',exact:true}).click();await page.locator('#settings-dialog .dialog-header button').click();

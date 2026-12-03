@@ -727,6 +727,8 @@ class Runtime {
       client = this.sessions.get(id),
       target = data.target;
     switch (name) {
+      case 'dictionary.export': {const file=await this.destination({defaultPath:'HexDreams-diccionario.json',filters:[{name:'Diccionario HexDreams',extensions:['json']}]});if(!file)return{cancelled:true};fs.writeFileSync(file,require('./dictionary-files').serializeDictionary(this.getConfig().settings.dictionary),{mode:0o600});return{ok:true};}
+      case 'dictionary.import': {const file=await this.pick({filters:[{name:'Diccionario HexDreams',extensions:['json']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>8*1024*1024)throw Error('El archivo de diccionario supera 8 MB.');const rules=require('./dictionary-files').parseDictionary(fs.readFileSync(file,'utf8')),config=structuredClone(this.getConfig());config.settings.dictionary=require('../writing').mergeDictionary(config.settings.dictionary,rules);this.saveConfig(config);return{ok:true,dictionary:config.settings.dictionary,imported:rules.length};}
       case 'game.minesweeper.solo':return this.mines.solo(data.owner,data.level);
       case 'game.minesweeper.invite':return this.mines.invite(data.owner,id,data.nick,data.level);
       case 'game.minesweeper.accept':return this.mines.accept(data.owner,data.game);
@@ -780,6 +782,7 @@ class Runtime {
       case 'room.settings.preferences':return this.roomSettings.preferences(id,data.channel,data.preferences);
       case 'bans.list':require('./moderation').request(client,data.channel,data.mode||'b',data.service||'ChanServ');return{ok:true,canRemove:require('./moderation').canModerate(client,data.channel)};
       case 'bans.remove':require('./moderation').remove(client,data);return{ok:true};
+      case 'user.invite': {if(!client?.ready)throw Error('Conectate a esta red.');require('../irc').token(data.nick,'Apodo');require('./room-settings').channel(data.channel);if(!client.joined.has(require('../irc').fold(data.channel)))throw Error('Entrá en esta sala antes de invitar.');client.sendRaw('INVITE '+data.nick+' '+data.channel);return{ok:true};}
       case 'user.cached':return client?.userStates.get(require('../irc').fold(data.nick))?.whoisTime||{};
       case 'user.whois':
         if(!client?.ready)throw new Error('Conecta esta red.');require('../irc').token(data.nick,'Apodo');client.request('WHOIS '+data.nick+' '+data.nick,'*consultas*');return{ok:true};
