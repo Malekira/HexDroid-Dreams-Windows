@@ -100,7 +100,7 @@ class HistoryStore {
     );
   }
   query(
-    { network, target, text = "", nick = "", limit = 100, before } = {},
+    { network, target, text = "", nick = "", limit = 100, before, messagesOnly=false } = {},
     maximum = 500,
   ) {
     this.open();
@@ -111,9 +111,10 @@ class HistoryStore {
       args.push(network);
     }
     if (target) {
-      where.push("m.target=?");
+      where.push("m.target=? COLLATE NOCASE");
       args.push(target.toLowerCase());
     }
+    if(messagesOnly)where.push("COALESCE(m.event,0)=0");
     if (nick) {
       where.push("m.nick=? COLLATE NOCASE");
       args.push(nick);

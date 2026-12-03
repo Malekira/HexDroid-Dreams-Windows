@@ -908,8 +908,10 @@ class Runtime {
         );
         return { ok: true };
       }
-      case "history.search":
+      case "history.search": {
+        if(data.recentConversation){const profile=this.getConfig().profiles.find(p=>p.id===id);if(!profile)throw Error('Red no disponible para recuperar el historial.');return require('./recent-history').recentHistory(this.history,this.textLogs,profile,data);}
         return this.history.query(data,600);
+      }
       case "history.clear":
         if (await this.confirm("¿Eliminar todo el historial local?"))
           this.history.clear();
@@ -1330,7 +1332,7 @@ class Runtime {
           this.saveConfig(backup.config);this.history.db.exec('COMMIT');this.beginRestore?.();
         }catch(error){this.history.db.exec('ROLLBACK');if(rollbackSecrets){for(const item of rollbackSecrets.files){if(item.bytes)fs.writeFileSync(item.file,item.bytes,{mode:0o600});else fs.rmSync(item.file,{force:true});}this.vault.values=null;this.crypto.targets=rollbackSecrets.targets;this.scripts.scripts=rollbackSecrets.scripts;await this.scripts.restart();}for(const item of installed.reverse()){fs.rmSync(item.target,{force:true});if(item.existed)fs.renameSync(item.rollback,item.target);}this.saveConfig(previousConfig);throw error;}
         for(const item of installed)if(item.existed)fs.rmSync(item.rollback,{force:true});
-        this.historyWriteFailure=null;progress({phase:'Restauración completada',percent:100});
+        this.historyWriteFailure=null;this.restoreReloadPending=true;progress({phase:'Restauración completada',percent:100});
         return {ok:true,reload:true,rows:backup.historyCount,files:backup.logs.length};
         }finally{backup?.cleanup?.();this.backupBusy=false;this.restoringBackup=false;}
       }

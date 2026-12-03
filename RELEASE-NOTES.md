@@ -1,9 +1,9 @@
-# HexDreams IRC 0.40.0-beta.26 · Host de Notify
+# HexDreams IRC 0.40.0-beta.27 · Recuperación de salas y regreso tras restaurar
 
-Se refuerza la recuperación del host/vhost de Notify: cuando USERHOST responde vacío, no está disponible o agota su espera, se consulta WHO/WHOX para ese nick. Estas consultas no bloquean el chat ni se muestran como respuestas manuales en Status. Notify no emite WHOIS automáticos.
+La recuperación inicial de las salas cuenta mensajes de conversación, para que las entradas y salidas de una sala muy activa no ocupen las 50 filas y dejen el panel vacío. La búsqueda del índice admite diferencias de mayúsculas en nombres de salas antiguos.
 
-Se reutilizan los hosts confirmados que llegan por mensajes, WHO, WHOX y consultas WHOIS manuales. Si un aviso había quedado como host no disponible, su registro de Notify y el del indicador de advertencia se actualizan al obtener el host, sin crear otra notificación ni cambiar el contador de no leídos. La actualización queda limitada a la misma red y a la misma presencia del usuario, para no atribuir un host a otra persona que reutilice el nick.
+La recarga puede completar el historial desde los archivos HTML y TXT de esa misma sala y red, incluso si faltan mensajes en SQLite. Lee desde el final por bloques, sin limitarse al día actual ni modificar los logs existentes. Conserva los colores disponibles, distingue mensajes repetidos y evita duplicar los que también aparecen en el índice. La cantidad configurada solo limita la recuperación inicial: las líneas nuevas de la sesión se conservan. Cambiar la cantidad recargada actualiza la recuperación sin borrar las líneas nuevas.
 
-El host permanece en los avisos y registros; no se agrega al listado lateral. Se conserva el último host confirmado para avisar las salidas. No hace falta cambiar listas de Notify ni reimportar addons.
+Se corrige Volver a la aplicación al terminar una restauración. El botón solicita una recarga controlada al proceso de escritorio y permite volver a intentarlo si la solicitud falla. No requiere cerrar y abrir el programa manualmente. Se mantiene la protección contra escrituras viejas que puedan sobrescribir lo restaurado.
 
-Incluye los cambios de beta.25. Portable Windows x64: extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan configuración, historiales y addons existentes.
+Incluye la recuperación de hosts de Notify de beta.26. Portable Windows x64: extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan configuración, historiales y addons existentes.

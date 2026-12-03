@@ -223,6 +223,12 @@ else {
       });
       register("irc:send", (data) => runtime.send(data));
       register("advanced:action", (name, data) => {
+        if(name==='app.restore.return'){
+          if(!runtime.restoreReloadPending||runtime.restoringBackup)throw Error('No hay una restauración completada pendiente de abrir.');
+          runtime.restoreReloadPending=false;
+          setImmediate(()=>{if(window&&!window.isDestroyed())window.webContents.reload();});
+          return{ok:true};
+        }
         if(name==='app.fullscreen.toggle'){window.setFullScreen(!window.isFullScreen());return {ok:true};}
         if(name==='app.fullscreen')return {fullscreen:window.isFullScreen()};
         if(name==="app.hide"){if(!tray)throw Error("La bandeja del sistema no está disponible.");window.hide();return{ok:true};}

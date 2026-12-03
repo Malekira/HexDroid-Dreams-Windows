@@ -201,7 +201,7 @@ async function run() {
     await expect.poll(() => received.some(line => line.startsWith('PART #dreams'))).toBe(true);
     await page.getByRole('button',{name:'Salas',exact:true}).click();await page.getByRole('menuitem',{name:'Entrar a otra sala…',exact:true}).click();
     await page.locator('#join-channel').fill('#dreams'); await page.locator('#join-form button[type=submit]').click();
-    await expect(page.locator('#messages .message-text')).toHaveText('Desktop IPC works');
+    await expect(page.locator('#messages .message-text').last()).toHaveText('Desktop IPC works');await expect(page.locator('#messages')).toContainText('first line');await expect(page.locator('#messages .message-text').filter({hasText:/^Desktop IPC works$/})).toHaveCount(2);
     await page.locator('#message-input').fill('borrador de foco');await page.evaluate(()=>document.activeElement.blur());await page.locator('.mdi-active .mdi-title').click();await expect(page.locator('#message-input')).toBeFocused();await expect(page.locator('#message-input')).toHaveValue('borrador de foco');await page.locator('#message-input').fill('');
     console.log('Prueba Electron: formato permanente sin códigos en el editor');
     await page.getByLabel('Estilos de escritura',{exact:true}).click();
@@ -473,6 +473,13 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await expect(viewer.locator('#results')).toContainText('Historial TXT privado 🦆');
     await viewer.locator('#results button').first().click();await expect(viewer.locator('#content')).toContainText('Historial TXT privado 🦆');
     const denied=await viewer.evaluate(async()=>{try{await window.historyApi.call('backup.export');return false;}catch{return true;}});expect(denied).toBe(true);await viewer.close();
+    console.log('Prueba Electron: #chat recupera logs aunque el índice solo tenga eventos');
+    const chatProfile=await page.evaluate(()=>config.profiles[0]),archive=new (require('../src/services/html-logs').HtmlLogs)(dataPath),chatIndex=new (require('../src/services/history').HistoryStore)(dataPath);archive.directory=textLogInfo.directory;archive.configure({});
+    for(let i=0;i<55;i++)archive.append(chatProfile,{target:'#chat',nick:'Antes',text:'\x0313Archivo chat '+i+'\x0f',time:new Date(Date.UTC(2026,11,1,10,0,i)).toISOString()});
+    for(let i=0;i<200;i++)chatIndex.append(chatProfile.id,{target:'#chat',event:true,text:'Evento masivo '+i,time:'2026-12-03T10:00:00Z'});chatIndex.close();
+    for(const socket of sockets)socket.write(':Dreamer!u@local JOIN :#chat\r\n:local 353 Dreamer = #chat :Dreamer Alice\r\n:local 366 Dreamer #chat :End\r\n');
+    await page.evaluate(()=>choose(config.profiles[0].id,'#chat'));await expect(page.locator('#messages')).toContainText('Archivo chat 54');await expect.poll(()=>page.evaluate(()=>conversation(active.id,'#chat').messages.filter(m=>m.historical&&!m.event).length)).toBe(20);await expect(page.locator('#messages')).toContainText('Archivo chat 35');
+    for(const socket of sockets)socket.write(':Alice!u@host PRIVMSG #chat :Nuevo chat uno\r\n:Alice!u@host PRIVMSG #chat :Nuevo chat dos\r\n');await expect(page.locator('#messages')).toContainText('Nuevo chat dos');expect(await page.evaluate(()=>conversation(active.id,'#chat').messages.filter(m=>m.text.includes('Archivo chat')).length)).toBe(20);await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
     console.log('Prueba Electron: respaldo con historial y restauración');
     const backupFile=path.join(root,'backup-with-history.json');
     await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},backupFile);
@@ -487,9 +494,11 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.locator('#settings-dialog .dialog-header button').click();
     await page.evaluate(async()=>{config.settings.customColors.bg='#654321';await persist();});
     await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});dialog.showMessageBox=async()=>({response:1});},backupFile);
-    const imported=await page.evaluate(()=>window.dreams.advanced('backup.import',{includeHistory:true}));expect(imported.error).toBeUndefined();expect(imported.reload).toBe(true);
+    await page.evaluate(()=>window.openDreamsBackup('import'));const restorePanel=page.locator('#selective-backup-dialog');await restorePanel.getByRole('button',{name:'Importar',exact:true}).click();await expect(restorePanel).toContainText('Restauración completada');
     await page.evaluate(()=>persist());expect((await page.evaluate(()=>window.dreams.load())).settings.customColors.bg).toBe('#123456');
-    await page.evaluate(async()=>{const c=await window.dreams.load();c.settings.autoAvatars=false;await window.dreams.save(c);});
+    const reloaded=page.waitForEvent('domcontentloaded');await restorePanel.getByRole('button',{name:'Volver a la aplicación',exact:true}).click();await reloaded;await page.waitForFunction(()=>window.dreamsUIReady===true);await expect(page.locator('#selective-backup-dialog')).not.toBeVisible();await expect(page.locator('html')).toHaveCSS('--bg','#123456');
+    await page.evaluate(async()=>{config.settings.autoAvatars=false;await persist();});expect((await page.evaluate(()=>window.dreams.load())).settings.autoAvatars).toBe(false);
+
     await closeApplication(app); app = null;
 
     console.log('Prueba Electron: '+(process.env.DREAMS_BINARY?'ejecutable empaquetado':'código fuente')+' · abrir');

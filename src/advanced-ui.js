@@ -787,23 +787,23 @@
   window.resetDreamsAvatars=()=>{avatarRequests.clear();for(const n of networks.values()){n.avatarEpoch=(n.avatarEpoch||0)+1;n.avatars={};n.avatarRevision=(n.avatarRevision||0)+1;}};
   window.loadDreamsAvatars=()=>{if(!active||config.settings.mediaEnabled===false||(config.settings.showAvatars===false&&config.settings.showMessageAvatars===false)||!config.settings.autoAvatars)return;const n=network(active.id),c=selected(),names=new Set([n.nick,...(config.settings.showAvatars!==false?c?.users||[]:[]).map(user=>bareNick(user,n)),...(c?.messages||[]).slice(-100).map(m=>m.nick).filter(Boolean)]);for(const nick of names){const version=n.userStates?.[fold(nick)]?.avatarVersion||0,epoch=n.avatarEpoch||0,key=active.id+'|'+fold(nick)+'|'+version+'|'+epoch+'|'+config.settings.avatarUrlTemplate+'|'+(profile(active.id)?.photoUrl||'');if(Date.now()-(avatarRequests.get(key)||0)<60000)continue;if(avatarQueue.length>=200)break;avatarRequests.set(key,Date.now());if(avatarRequests.size>1000)avatarRequests.delete(avatarRequests.keys().next().value);avatarQueue.push({id:active.id,nick,version,epoch,template:config.settings.avatarUrlTemplate,photoUrl:profile(active.id)?.photoUrl||''});}drainAvatars();};
   api.onEvent(event=>{if(event.type==='attention'&&event.flash){const workspace=document.querySelector('.workspace');workspace.classList.remove('mention-flash');void workspace.offsetWidth;workspace.classList.add('mention-flash');setTimeout(()=>workspace.classList.remove('mention-flash'),2200);}if(event.type==='attention'){const c=conversation(event.id,event.target);c.mentionUntil=Date.now()+4000;renderTabs();}});
-  const historyLoaded = new WeakSet(), originalChoose = choose;
+  const historyLoaded = new WeakMap(), originalChoose = choose;
   choose = function (id, target,...rest) {
     if(active && config.settings.sendTyping!==false)call("typing",{...context(),state:"done"}).catch(()=>{});
     lastTyping=0;typing.textContent="";clearTimeout(typingTimer);
     originalChoose(id,target,...rest);call("read",{network:id,target}).catch(()=>{});
     const n=network(id),c=n.conversations.get(fold(target)),limit=c?.kind==='channel'?(config.settings.historyRoomRows??50):c?.kind==='private'?(config.settings.historyPrivateRows??300):0;
-    if(!c||!config.settings.historyEnabled||!limit||historyLoaded.has(c))return;
-    historyLoaded.add(c);
+    if(!c||!limit||historyLoaded.get(c)?.limit===limit)return;
+    const request={limit};historyLoaded.set(c,request);
     const identity=m=>m.messageId?'server:'+m.messageId:m.clientId?'client:'+m.clientId:JSON.stringify([m.nick||'',m.text||'',Number(new Date(m.time)),!!m.event,!!m.action]);
-    call("history.search",{network:id,target,limit}).then(rows=>{
-      if(networks.get(id)!==n||n.conversations.get(fold(target))!==c)return;
-      const live=[...c.messages],counts=new Map();for(const m of live){const key=identity(m);counts.set(key,(counts.get(key)||0)+1);}
+    call("history.search",{network:id,target,limit,recentConversation:true,messagesOnly:c.kind==='channel'}).then(rows=>{
+      if(networks.get(id)!==n||n.conversations.get(fold(target))!==c||historyLoaded.get(c)!==request)return;
+      const live=c.messages.filter(m=>!m.localHistory),counts=new Map();for(const m of live){const key=identity(m);counts.set(key,(counts.get(key)||0)+1);}
       const saved={unread:c.unread,mentions:c.mentions,firstUnreadId:c.firstUnreadId,activityUntil:c.activityUntil,mentionUntil:c.mentionUntil};c.messages=[];
-      for(const m of rows){const key=identity(m),count=counts.get(key)||0;if(count){counts.set(key,count-1);continue;}workspace.addMessage(id,target,{...m,historical:true,own:!!m.own,action:!!m.action});}
+      for(const m of rows){const key=identity(m),count=counts.get(key)||0;if(count){counts.set(key,count-1);continue;}workspace.addMessage(id,target,{...m,historical:true,localHistory:true,own:!!m.own,action:!!m.action});}
       for(const m of live){const inserted=workspace.addMessage(id,target,{...m,historical:true});Object.assign(inserted,m);if(!Object.hasOwn(m,'historical'))delete inserted.historical;}
       Object.assign(c,saved);c.revision=(c.revision||0)+1;render(true);
-    }).catch(e=>{historyLoaded.delete(c);notify(e.message,true);});
+    }).catch(e=>{if(historyLoaded.get(c)===request){historyLoaded.delete(c);notify(e.message,true);}});
   };
   matchMedia("(prefers-color-scheme: light)").addEventListener(
     "change",

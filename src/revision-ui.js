@@ -472,10 +472,11 @@
         mode === "export" ? "Exportar" : "Importar",
       );
     const progress=el('progress','backup-progress'),progressText=el('p','note');progress.max=100;progress.value=0;progress.hidden=true;progress.setAttribute('aria-label',mode==='import'?'Progreso de restauración':'Progreso de exportación');progressText.setAttribute('role','status');
-    let running=false,reloadAfterRestore=false,operationId='';
+    let running=false,reloadAfterRestore=false,returning=false,operationId='';
+    const returnToApplication=async()=>{if(returning)return;returning=true;submit.disabled=true;feedback.textContent='';try{const result=await api.advanced('app.restore.return');if(result?.error||!result?.ok)throw Error(result?.error||'No se pudo volver a la aplicación.');reloadAfterRestore=false;dialog.close();}catch(error){returning=false;submit.disabled=false;feedback.textContent=error.message;}};
     const unsubscribe=api.onEvent(event=>{if(event.type!=='backup-progress'||event.operationId!==operationId)return;progress.hidden=false;if(Number.isFinite(event.percent))progress.value=event.percent;else if(event.total&&event.bytes)progress.value=Math.min(95,100*event.bytes/event.total);else progress.removeAttribute('value');progressText.textContent=event.phase+(event.current?' · '+event.current+(event.total?' / '+event.total:''):'');});
-    dialog.addEventListener('close',()=>{unsubscribe?.();if(reloadAfterRestore)location.reload();},{once:true});
-    const preventCancel=event=>{if(running)event.preventDefault();};dialog.addEventListener('cancel',preventCancel);dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',preventCancel),{once:true});
+    dialog.addEventListener('close',()=>{unsubscribe?.();if(reloadAfterRestore)returnToApplication();},{once:true});
+    const preventCancel=event=>{if(running||reloadAfterRestore){event.preventDefault();if(!running&&reloadAfterRestore)returnToApplication();}};dialog.addEventListener('cancel',preventCancel);dialog.addEventListener('close',()=>dialog.removeEventListener('cancel',preventCancel),{once:true});
     submit.onclick = async () => {
       submit.disabled = true;cancel.disabled=true;running=true;feedback.textContent='';operationId=crypto.randomUUID();progress.hidden=false;progress.removeAttribute('value');progressText.textContent=mode==='import'?'Seleccioná el respaldo para restaurar…':'Seleccioná dónde guardar el respaldo…';
       await saveQueue.catch(()=>{});
@@ -494,7 +495,7 @@
         if (r?.error) throw Error(r.error);
         if(r.cancelled||!r.ok){progress.hidden=true;progressText.textContent='Operación cancelada.';return;}
         progress.value=100;progressText.textContent=(mode==='import'?'Restauración completada':'Respaldo exportado')+' · '+(r.rows||0)+' mensajes · '+(r.files||0)+' archivos de historial.';
-        if(r.reload){reloadAfterRestore=true;for(const input of body.querySelectorAll('input'))input.disabled=true;cancel.hidden=true;submit.textContent='Volver a la aplicación';submit.onclick=()=>location.reload();}
+        if(r.reload){reloadAfterRestore=true;for(const input of body.querySelectorAll('input'))input.disabled=true;cancel.hidden=true;submit.textContent='Volver a la aplicación';submit.onclick=returnToApplication;}
         else{submit.hidden=true;cancel.textContent='Cerrar';cancel.setAttribute('aria-label','Cerrar');}
       } catch (e) {
         feedback.textContent = e.message;progress.hidden=true;progressText.textContent='No se pudo completar la operación.';
