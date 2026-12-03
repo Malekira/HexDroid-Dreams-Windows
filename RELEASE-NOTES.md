@@ -1,21 +1,10 @@
-Primera versión de prueba de HexDroid Dreams para Windows 10/11 x64.
+# HexDreams IRC 0.39.0 — Windows portable
 
-## Descargar y abrir
+- Corrección de SendQ: se elimina el WHO * automático del seguimiento. Se reutilizan datos recibidos de salas visibles y, cuando falta información, se usan WHOIS individuales, como máximo uno cada 15 segundos por servidor, esperando respuesta o timeout. No hay barridos globales.
+- El criterio de seguimiento ahora es ident, junto a nick y host. El nombre real solo se conserva como dato informativo. Los criterios antiguos por nombre real quedan pausados para no cambiar el significado de sus evidencias; se pueden conservar para informes o quitar y crear uno por ident.
+- Nuevo apartado Sistema: Status, WHOIS/WHO, registro de Notify, NOTICE, servicios reconocidos y entradas internas de scripts. Salas y Privados contienen sus conversaciones correspondientes. Un destino desconocido puede moverse manualmente entre Sistema y Privados desde su menú contextual.
+- Opción en Configuración → NOTICE: Mostrar todos los NOTICE en una ventana de Sistema. Crea una ventana por red, adicional a los PV/destinos existentes, sin robar foco ni enviar mensajes desde ese registro. Comienza desactivada.
 
-Descarga **HexDroid-Dreams-0.1.0-Windows-x64.zip** de los archivos de esta versión. Extrae TODO el ZIP y ejecuta **HexDroidDreams.exe** desde la carpeta extraída. No requiere MSI ni instalar Node.js.
+Se conservan informes, carpeta elegida, evidencias, configuración de redes y addons. Las búsquedas se limitan a lo visible para la conexión y pueden tardar en completar datos. La consulta masiva detectada podía provocar SendQ; sin el registro del servidor no se puede asegurar que explique todas las desconexiones posibles.
 
-Incluye salas como pestañas superiores, barra de conversaciones izquierda ajustable, usuarios ocultables a la derecha, menús discretos y configuración arriba a la derecha. Admite varias redes IRC, TLS, salas y mensajes privados.
-
-Si no aparece la ventana, ejecuta **Iniciar-con-diagnostico.cmd**. Los registros y preferencias se guardan en `%APPDATA%\HexDroidDreams-Desktop`, en una carpeta independiente de versiones anteriores.
-
-## Validación
-
-Compilación y pruebas ejecutadas con éxito en el runner Windows de GitHub Actions: protocolo IRC y almacenamiento, conexión y mensajes por IPC en Electron real, salida/reentrada de salas, reapertura, instancia única y recuperación de configuración dañada. También se probaron los controles de interfaz en Chromium en Linux.
-
-Esto no sustituye la prueba en tu equipo ni demuestra compatibilidad con todas las redes IRC. No se ha validado con una red IRC pública. La aplicación de prueba no está firmada digitalmente.
-
-## Límites de esta primera versión
-
-Todavía no incluye SASL/NickServ automático, DCC, cifrado de extremo a extremo, scripts, historial persistente ni reconexión automática. Las contraseñas del servidor se usan solo para la sesión y no se guardan en disco.
-
-El proyecto Windows vive en **Malekira/HexDroid-Dreams-Windows**, separado de **Malekira/HexDroid-Dreams-Android**. Esta versión conserva el ZIP y el commit originales; el traslado no introduce cambios en la aplicación.
+Cierra HexDreams y extrae todo el ZIP en una carpeta nueva. No requiere instalación.
