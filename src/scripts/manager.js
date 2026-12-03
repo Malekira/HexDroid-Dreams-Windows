@@ -450,7 +450,7 @@ class ScriptManager extends EventEmitter {
           this.report(owner, action.text);
           continue;
         }
-        if (["game.tictactoe","game.minesweeper"].includes(action.type)) {
+        if (["game.tictactoe","game.minesweeper","game.uno"].includes(action.type)) {
           this.allowed(owner, "ui", action.callers);
           this.allowed(owner, "send", action.callers);
         } else if (action.type === "media.pick")

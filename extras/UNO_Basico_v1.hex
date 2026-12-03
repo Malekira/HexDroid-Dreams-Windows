@@ -1,0 +1,21 @@
+; UNO basico para HexDreams IRC beta.28 o posterior.
+; Importar desde Scripts > Importar script .hex. Ambos jugadores necesitan este addon activo.
+; /uno abre la mesa. Juego local contra 1-3 computadoras o mesa IRC para 2-10 jugadores.
+; Reglas clasicas: 108 cartas, siete por jugador, sin acumular +2/+4, puntos hasta 500.
+; @menu Scripts | UNO > Jugar | uno
+; @menu Scripts | UNO > Ayuda | unoayuda
+alias uno {
+ game.uno
+}
+alias unoayuda {
+ view "UNO · Ayuda" {
+  text "UNO clásico · By DramatiiK Dreams"
+  text "Abrí /uno. Podés jugar contra 1-3 computadoras sin conexión o crear una mesa IRC e invitar hasta nueve nicks. Todos deben importar y activar el addon."
+  text "Se reparten siete cartas. Jugá por color, número o símbolo. Si robás, solo podés jugar esa carta; también podés pasar. No se acumulan +2 ni +4."
+  text "Elegí el color antes de jugar un comodín. +4 solo es legal si no tenés el color actual; podés desafiarlo. Un desafío incorrecto cuesta seis cartas."
+  text "Marcá Decir UNO antes de quedarte con una carta o pulsá ¡UNO! antes del siguiente turno. Si te descubren, robás dos."
+  text "Al ganar una ronda recibís los puntos de las cartas rivales: números su valor, acciones 20 y comodines 50. Gana quien llega a 500."
+  text "Cerrar la ventana solo la oculta. Terminar mesa abandona la partida. Si alguien se desconecta o cambia de nick hay que crear otra mesa."
+  text "Basado en las reglas básicas de Mattel. UNO es una marca de Mattel; este addon independiente no es un producto oficial."
+ }
+}

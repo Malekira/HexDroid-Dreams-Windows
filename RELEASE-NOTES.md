@@ -1,18 +1,13 @@
-# HexDreams IRC 0.40.0-beta.27 · Historial, restauración y ajustes de interfaz
+# HexDreams IRC 0.40.0-beta.28 · Addon UNO básico
 
-La recuperación inicial de las salas cuenta mensajes de conversación, para que las entradas y salidas de una sala muy activa no ocupen las 50 filas y dejen el panel vacío. La búsqueda del índice admite diferencias de mayúsculas en nombres de salas antiguos.
+Nuevo addon importable **Extras/UNO_Basico_v1.hex**. Se abre con `/uno` o en Scripts → UNO → Jugar. Se incluye la ayuda en el mismo submenú y en Extras/UNO-LEEME.md. El juego solo se habilita al importar y activar el addon; requiere beta.28 o posterior.
 
-La recarga puede completar el historial desde los archivos HTML y TXT de esa misma sala y red, incluso si faltan mensajes en SQLite. Lee desde el final por bloques, sin limitarse al día actual ni modificar los logs existentes. Conserva los colores disponibles, distingue mensajes repetidos y evita duplicar los que también aparecen en el índice. La cantidad configurada solo limita la recuperación inicial: las líneas nuevas de la sesión se conservan. Cambiar la cantidad recargada actualiza la recuperación sin borrar las líneas nuevas.
+- UNO clásico de 108 cartas, siete por jugador, colores, números, Salta, Reversa, +2, Comodín y +4. Se aplican las cartas iniciales y se recicla el mazo de descartes.
+- Partidas locales sin conexión contra 1-3 computadoras o mesas IRC de 2-10 jugadores con invitación y aceptación. Todos los participantes deben tener el addon activo. El creador de la mesa coordina la partida.
+- Aviso de UNO y penalización por omitirlo; desafíos al +4 con prueba visible solo para quien desafía. No se acumulan penalizaciones como regla de la casa.
+- Rondas y puntuación clásica hasta 500 puntos, incluyendo las penalizaciones de la última carta.
+- Ventana compacta, cartas con nombre del color, controles por teclado y adaptación a paneles estrechos. Cerrar solo oculta la ventana; Terminar mesa abandona la partida.
+- Mensajes del protocolo privados y fragmentados dentro del tamaño de IRC, sin abrir privados ni pasar por el control de PV. Cada invitado recibe su mano, no las de los demás, salvo la prueba de un desafío al +4. La mesa finaliza si un jugador abandona, cambia de nick o se desconecta.
+- Los submenús declarados con `@menu Scripts | Nombre > Opción | alias` están disponibles para cualquier addon .hex. Se corrige abrir opciones de scripts sin una red activa.
 
-Se corrige Volver a la aplicación al terminar una restauración. El botón solicita una recarga controlada al proceso de escritorio y permite volver a intentarlo si la solicitud falla. No requiere cerrar y abrir el programa manualmente. Se mantiene la protección contra escrituras viejas que puedan sobrescribir lo restaurado.
-
-Incluye la recuperación de hosts de Notify de beta.26. Portable Windows x64: extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan configuración, historiales y addons existentes.
-
-## Interfaz y funciones pendientes
-
-- Herramientas reúne Visor de logs, Diccionario, Nick Completion, comandos y Seguimiento de usuarios. Se eliminan los menús superiores Ver y Comandos. Historial no aparece en Herramientas.
-- Apariencia reúne temas, fuentes, apariencia de sala, visibilidad de los dos paneles y Ventanas.
-- Botones de configuración compactos y oscuros. La tabla de Scripts conserva columnas alineadas y Eliminar en una línea; Abrir carpeta de scripts queda debajo de las listas.
-- Perfil con Notify, Ignorar y Silenciar en la columna derecha y color activo. Los controles pasan a una columna al reducir el panel. Invitar permite elegir una sala de la misma red.
-- Importar y exportar diccionario en JSON conserva formato, reglas desactivadas y distinción de mayúsculas. Importar combina las entradas y valida el archivo antes de guardar.
-- Notice saliente respeta los destinos elegidos y concilia su eco del servidor, evitando duplicarlo en el privado del destinatario.
+Incluye las correcciones de historial, restauración e interfaz de beta.27. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se mantienen la configuración y los addons existentes.

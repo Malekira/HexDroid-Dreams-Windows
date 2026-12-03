@@ -107,6 +107,8 @@ class Runtime {
       protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'tictactoe',data)
     });
     this.mines=new (require('../games/minesweeper').Minesweeper)({client:id=>this.sessions.get(id),enabled:()=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.minesweeper(?:\s|$)/.test(s.source)),send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'minesweeper',data)});
+    this.uno=new (require('../games/uno').Uno)({client:id=>this.sessions.get(id),enabled:()=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.uno(?:\s|$)/.test(s.source)),send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'uno',data)});
+    this.scripts.on('changed',()=>this.uno?.prune());
     this.scripts.on('changed',()=>this.mines?.prune());
     this.scripts.on('changed',()=>this.games?.prune());
     this.scriptConversations = new (require('./script-conversations').ScriptConversations)({emit:(...args)=>this.emit(...args),client:id=>this.sessions.get(id),enabled:id=>this.scripts.scripts.some(s=>s.id===id&&s.enabled),replay:(id,data)=>{if(this.getConfig().settings.historyEnabled)guardHistoryWrite(this,id,()=>{this.history.append(id,data);this.history.prune(this.getConfig().settings.historyDays);});this.writeTextLog(id,data);this.emit(id,"message",data);}});
@@ -262,12 +264,12 @@ class Runtime {
     if(type==='presence-notification'){if(!['presence','presence-nick'].includes(data.eventType))return;type=data.eventType;}
     if(type==='invitation'){Runtime.prototype.invitation.call(this,id,data);return;}
     this.roomSettings?.observe(id,type,data);
-    if(type==='ctcp'&&(this.games?.receive(id,data)||this.mines?.receive(id,data)))return;
-    if(type==='status'&&data.state==='disconnected'){this.games?.disconnect(id);this.mines?.disconnect(id);}
-    if(type==='nick'){this.games?.nickChange(id,data.old,data.nick,data.own);this.mines?.nickChange(id,data.old,data.nick,data.own);}
-    if(type==='channel'&&data.action==='quit'){this.games?.disconnect(id,data.nick);this.mines?.disconnect(id,data.nick);}
+    if(type==='ctcp'&&(this.games?.receive(id,data)||this.mines?.receive(id,data)||this.uno?.receive(id,data)))return;
+    if(type==='status'&&data.state==='disconnected'){this.games?.disconnect(id);this.mines?.disconnect(id);this.uno?.disconnect(id);}
+    if(type==='nick'){this.games?.nickChange(id,data.old,data.nick,data.own);this.mines?.nickChange(id,data.old,data.nick,data.own);this.uno?.nickChange(id,data.old,data.nick,data.own);}
+    if(type==='channel'&&data.action==='quit'){this.games?.disconnect(id,data.nick);this.mines?.disconnect(id,data.nick);this.uno?.disconnect(id,data.nick);}
     if(type==='script-raw'){
-      if(data.command==='401'){this.games?.disconnect(id,data.params[1],'unavailable');this.mines?.disconnect(id,data.params[1],'unavailable');}
+      if(data.command==='401'){this.games?.disconnect(id,data.params[1],'unavailable');this.mines?.disconnect(id,data.params[1],'unavailable');this.uno?.disconnect(id,data.params[1]);}
       if(!this.sessions.get(id)?.startupPending)this.mirc?.event('RAW',{network:id,buffer:'*',code:data.command,nick:data.nick,text:data.params.join(' ')},data.params).catch(e=>this.emit(id,'problem',{text:'RAW mIRC: '+e.message}));return;
     }
     if(type==='startup-ready'){this.mirc?.event('CONNECT',{network:id,buffer:'*'}).catch(e=>this.emit(id,'problem',{text:e.message}));return;}
@@ -619,6 +621,7 @@ class Runtime {
     return material;
   }
   async scriptAction(action, fields) {
+    if(action.type==='game.uno')return this.uno.open(fields.script,fields.network);
     if(action.type==='game.minesweeper')return this.mines.open(fields.script,fields.network);
     if(action.type==='game.tictactoe')return this.games.open('builtin-tictactoe',fields.network,action.args?.[0]||'');
     const id = fields.network,
@@ -729,6 +732,14 @@ class Runtime {
     switch (name) {
       case 'dictionary.export': {const file=await this.destination({defaultPath:'HexDreams-diccionario.json',filters:[{name:'Diccionario HexDreams',extensions:['json']}]});if(!file)return{cancelled:true};fs.writeFileSync(file,require('./dictionary-files').serializeDictionary(this.getConfig().settings.dictionary),{mode:0o600});return{ok:true};}
       case 'dictionary.import': {const file=await this.pick({filters:[{name:'Diccionario HexDreams',extensions:['json']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>8*1024*1024)throw Error('El archivo de diccionario supera 8 MB.');const rules=require('./dictionary-files').parseDictionary(fs.readFileSync(file,'utf8')),config=structuredClone(this.getConfig());config.settings.dictionary=require('../writing').mergeDictionary(config.settings.dictionary,rules);this.saveConfig(config);return{ok:true,dictionary:config.settings.dictionary,imported:rules.length};}
+      case 'game.uno.solo':return this.uno.solo(data.owner,data.bots);
+      case 'game.uno.create':return this.uno.create(data.owner,id);
+      case 'game.uno.invite':return this.uno.invite(data.owner,data.game,data.nick);
+      case 'game.uno.accept':return this.uno.accept(data.owner,data.game);
+      case 'game.uno.start':return this.uno.start(data.owner,data.game);
+      case 'game.uno.act':return this.uno.act(data.owner,data.game,data.action,data);
+      case 'game.uno.next':return this.uno.nextRound(data.owner,data.game);
+      case 'game.uno.end':return this.uno.end(data.owner,data.game);
       case 'game.minesweeper.solo':return this.mines.solo(data.owner,data.level);
       case 'game.minesweeper.invite':return this.mines.invite(data.owner,id,data.nick,data.level);
       case 'game.minesweeper.accept':return this.mines.accept(data.owner,data.game);
@@ -1490,6 +1501,7 @@ class Runtime {
   close() {
     if(this.closed)return;this.closed=true;
     clearInterval(this.awayTimer);clearInterval(this.trackerTimer);this.identityTracker?.close();
+    this.uno?.close();
     this.mines?.close();
     this.games?.close();
     this.roomSettings?.close();

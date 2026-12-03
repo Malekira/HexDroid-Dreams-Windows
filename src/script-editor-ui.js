@@ -113,6 +113,7 @@
   });
   const menusHelp=button('Ayuda de menús',()=>info('Menús y comandos internos de scripts',[
     'Agregá una línea: ; @menu Salas | Saludar | saludar {sala}',
+    'Para crear un submenú: ; @menu Scripts | Mi addon > Configuración | configurar. Podés anidar hasta seis niveles con > o ›.',
     'El último campo es un alias del mismo script y sus argumentos. También podés usar {nick} y {red}. La opción aparece al activar el script y se quita al desactivarlo.',
     'Menús: Archivo, Herramientas, Salas, Scripts, Juegos, Ayuda, Apariencia y Ventanas.',
     'Marcá un alias interno con alias -l nombre { ... } o con ; @internal en la línea anterior. Se puede ejecutar desde menús y otros alias, pero no aparece en Ayuda ni en sugerencias.',
