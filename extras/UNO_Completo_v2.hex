@@ -1,0 +1,467 @@
+; UNO autonomo v2 · By DramatiiK Dreams
+; TODO el mazo, las reglas, la IA y la interfaz estan en este archivo .hex.
+; No ejecuta game.uno ni usa el motor UNO integrado. Requiere formularios .hex (beta.28).
+; Juego LOCAL: contra 1-3 computadoras o 2-10 personas por turnos en el mismo equipo.
+; /uno2 abre o recupera la mesa. Cerrar la ventana no termina la partida.
+; @menu Juegos | UNO > Jugar | uno2
+; @menu Juegos | UNO > Ayuda | uno2ayuda
+alias uno2 {
+ if (%u2.ready != true) {
+  set %u2.ready true
+  set %u2.active false
+  set %u2.phase inicio
+  set %u2.note "Elegí una partida local. Este archivo contiene el juego completo."
+ }
+ u2_view
+}
+alias uno2ayuda {
+ view uno2help "UNO autónomo · Ayuda" width 600 height 540 {
+  column gap 8 {
+   text "By DramatiiK Dreams" bold
+   text "Este addon contiene el juego: 108 cartas, reglas, interfaz y computadora. No usa game.uno ni el motor UNO integrado."
+   text "Juego local sin conexión contra 1-3 computadoras o entre 2-10 personas por turnos en el mismo equipo. Esta versión autónoma no incluye partidas por IRC."
+   text "Se reparten siete cartas. Jugá por color, número o símbolo. Si robás, solo podés jugar esa carta o pasar. No se acumulan +2/+4."
+   text "Salta y +2 hacen perder el siguiente turno. Reversa cambia el sentido; con dos jugadores vuelve a jugar quien la tira."
+   text "Elegí color antes de jugar un comodín. +4 solo es legal sin el color actual: un desafío correcto hace robar cuatro al rival y uno incorrecto hace robar seis al desafiante."
+   text "Marcá Decir UNO con esta carta o pulsá ¡UNO! antes de que empiece la siguiente acción. No dijo UNO permite reclamar dos cartas de penalización."
+   text "Números: su valor. Acciones: 20. Comodines: 50. Gana quien llega a 500 puntos. El +2/+4 final se cobra antes de sumar."
+   text "Cerrar solo oculta la ventana. /uno2 la recupera. Terminar mesa abandona. Las partidas no sobreviven al reinicio del programa ni al desactivar el addon."
+   text "Reglas básicas de Mattel. UNO es marca de Mattel. Addon independiente sin recursos gráficos de Mattel."
+  }
+ }
+}
+; @internal
+alias -l u2_color {
+ if ($1 >= 100) { return -1 }
+ return $idiv($1,25)
+}
+alias -l u2_value {
+ if ($1 >= 104) { return 14 }
+ if ($1 >= 100) { return 13 }
+ set -l %x $mod($1,25)
+ if (%x == 0) { return 0 }
+ return $calc($idiv($calc(%x - 1),2) + 1)
+}
+alias -l u2_points {
+ set -l %v $u2_value($1)
+ if (%v <= 9) { return %v }
+ if (%v >= 13) { return 50 }
+ return 20
+}
+alias -l u2_cname {
+ return $get($list(Rojo,Amarillo,Verde,Azul),$1)
+}
+alias -l u2_bg {
+ if ($u2_color($1) == -1) { return "#272334" }
+ return $get($list("#a91b32","#f6ce44","#17663e","#1c4eaa"),$u2_color($1))
+}
+alias -l u2_fg {
+ if ($u2_color($1) == 1) { return "#201b0b" }
+ return "#ffffff"
+}
+alias -l u2_label {
+ set -l %v $u2_value($1)
+ if (%v == 13) { return Comodín }
+ if (%v == 14) { return "+4 · Comodín" }
+ if (%v == 10) { set -l %v Salta }
+ elseif (%v == 11) { set -l %v Reversa }
+ elseif (%v == 12) { set -l %v +2 }
+ return "%v · $u2_cname($u2_color($1))"
+}
+alias -l u2_name {
+ if (%u2.mode == pc && $1 > 0) { return "Computadora $1" }
+ if (%u2.mode == pc) { return Vos }
+ return "Jugador $calc($1 + 1)"
+}
+alias -l u2_next {
+ return $mod($calc($1 + %u2.dir * $2 + %u2.n * 2),%u2.n)
+}
+alias -l u2_draw {
+ set -l %h $get(%u2.hands,$1)
+ set -l %got -1
+ foreach %k $range(1,$2) {
+  if ($len(%u2.pile) == 0 && $len(%u2.discard) > 1) {
+   set %u2.pile $shuffle($slice(%u2.discard,0,$calc($len(%u2.discard) - 1)))
+   set %u2.discard $list(%u2.top)
+  }
+  if ($len(%u2.pile) == 0) { break }
+  set %got $get(%u2.pile,0)
+  delat %u2.pile 0
+  push %h %got
+ }
+ return %got
+}
+alias -l u2_match {
+ if ($u2_color($1) == -1 || $u2_color($1) == %u2.color || $u2_value($1) == $u2_value(%u2.top)) { return true }
+ return false
+}
+alias -l u2_legal4 {
+ foreach %c $get(%u2.hands,$1) {
+  if ($u2_color(%c) == %u2.color) { return false }
+ }
+ return true
+}
+alias -l u2_can {
+ if (%u2.phase != jugar || %u2.turn != $1 || $has($get(%u2.hands,$1),$2) != true) { return false }
+ if (%u2.drawn != -1 && %u2.drawn != $2) { return false }
+ return $u2_match($2)
+}
+alias -l u2_newround {
+ set %u2.active true
+ set %u2.phase jugar
+ set %u2.dir 1
+ set %u2.drawn -1
+ set %u2.vulnerable -1
+ set %u2.winner -1
+ set %u2.proof $slice($list(0),0,0)
+ set %u2.proofviewer -1
+ set %u2.proofwait false
+ set %u2.pending -1
+ set %u2.hands $slice($list(0),0,0)
+ set %u2.discard $slice($list(0),0,0)
+ set %u2.pile $shuffle($range(0,107))
+ set %u2.dealer $mod($calc(%u2.dealer + 1),%u2.n)
+ set %u2.turn $u2_next(%u2.dealer,1)
+ inc %u2.round
+ foreach %p $range(0,$calc(%u2.n - 1)) { push %u2.hands $slice($list(0),0,0) }
+ foreach %p $range(0,$calc(%u2.n - 1)) { set -l %ignore $u2_draw(%p,7) }
+ while (true) {
+  set %u2.top $get(%u2.pile,0)
+  delat %u2.pile 0
+  if ($u2_value(%u2.top) != 14) { break }
+  push %u2.pile %u2.top
+ }
+ push %u2.discard %u2.top
+ set %u2.color $u2_color(%u2.top)
+ set %u2.note "Se reparten siete cartas."
+ if ($u2_value(%u2.top) == 13) { set %u2.phase color }
+ elseif ($u2_value(%u2.top) == 12) {
+  set -l %ignore $u2_draw(%u2.turn,2)
+  set %u2.turn $u2_next(%u2.turn,1)
+  set %u2.note "La carta inicial hace robar dos y perder el turno."
+ }
+ elseif ($u2_value(%u2.top) == 10) { set %u2.turn $u2_next(%u2.turn,1) }
+ elseif ($u2_value(%u2.top) == 11) {
+  set %u2.dir -1
+  set %u2.turn %u2.dealer
+ }
+ set %u2.viewer -1
+ u2_refresh
+}
+alias -l u2_finish {
+ if ($len($get(%u2.hands,$1)) != 0) { return }
+ set %u2.winner $1
+ set %u2.phase ronda
+ set %u2.vulnerable -1
+ set %u2.points 0
+ foreach %h %u2.hands {
+  foreach %c %h { set %u2.points $calc(%u2.points + $u2_points(%c)) }
+ }
+ setat %u2.scores $1 $calc($get(%u2.scores,$1) + %u2.points)
+ set %u2.note "$u2_name($1) gana la ronda: +%u2.points puntos."
+ if ($get(%u2.scores,$1) >= 500) {
+  set %u2.phase final
+  set %u2.active false
+  set %u2.note "$u2_name($1) ganó la partida con $get(%u2.scores,$1) puntos."
+ }
+}
+alias -l u2_move {
+ ; seat, action, card, color, sayUno. Invalid actions do not mutate the game.
+ if (%u2.active != true) { return }
+ set -l %seat $1
+ set -l %action $2
+ set -l %id $3
+ set -l %color $4
+ set -l %say $5
+ if (%action == uno) {
+  if (%u2.vulnerable == %seat) {
+   set %u2.vulnerable -1
+   set %u2.note "¡UNO!"
+  }
+  return
+ }
+ if (%action == catch) {
+  if (%u2.vulnerable != -1 && %u2.vulnerable != %seat) {
+   set -l %ignore $u2_draw(%u2.vulnerable,2)
+   set %u2.vulnerable -1
+   set %u2.note "No dijo UNO: roba dos cartas."
+  }
+  return
+ }
+ if (%seat != %u2.turn || %u2.phase == ronda) { return }
+ if (%u2.phase == color) {
+  if (%action == color && %color >= 0 && %color <= 3) {
+   set %u2.color %color
+   set %u2.phase jugar
+  }
+  return
+ }
+ if (%u2.phase == desafio) {
+  if (%action != take4 && %action != challenge) { return }
+  set %u2.vulnerable -1
+  set %u2.phase jugar
+  if (%action == challenge) {
+   set %u2.proof %u2.evidence
+   set %u2.proofviewer %seat
+   if (%u2.mode == local) { set %u2.proofwait true }
+   if (%u2.illegal == true) {
+    set -l %ignore $u2_draw(%u2.pending,4)
+    set %u2.note "Desafío correcto: quien jugó el +4 roba cuatro."
+    return
+   }
+   set -l %ignore $u2_draw(%seat,6)
+   set %u2.note "El +4 era legal: quien desafió roba seis."
+  }
+  else {
+   set -l %ignore $u2_draw(%seat,4)
+   set %u2.note "Roba cuatro y pierde su turno."
+  }
+  set %u2.turn $u2_next(%seat,1)
+  u2_finish %u2.pending
+  return
+ }
+ if (%action == play) {
+  if ($u2_can(%seat,%id) != true) { return }
+  if ($u2_color(%id) == -1 && (%color < 0 || %color > 3)) { return }
+  set -l %h $get(%u2.hands,%seat)
+  set -l %v $u2_value(%id)
+  set %u2.illegal false
+  if (%v == 14 && $u2_legal4(%seat) != true) { set %u2.illegal true }
+  set %u2.vulnerable -1
+  set %u2.proof $slice($list(0),0,0)
+  set %u2.proofviewer -1
+  delat %h $find(%h,%id)
+  set %u2.top %id
+  push %u2.discard %id
+  set %u2.color $u2_color(%id)
+  if (%u2.color == -1) { set %u2.color %color }
+  set %u2.drawn -1
+  set %u2.note "Carta jugada."
+  if ($len(%h) == 1) {
+   if (%say == true) { set %u2.note "¡UNO!" }
+   else { set %u2.vulnerable %seat }
+  }
+  if (%v == 14) {
+   set %u2.pending %seat
+   set %u2.evidence $slice(%h,0,$len(%h))
+   set %u2.phase desafio
+   set %u2.turn $u2_next(%seat,1)
+   return
+  }
+  if (%v == 11) {
+   set %u2.dir $calc(%u2.dir * -1)
+   if (%u2.n == 2) { set %u2.turn %seat }
+   else { set %u2.turn $u2_next(%seat,1) }
+  }
+  elseif (%v == 10) { set %u2.turn $u2_next(%seat,2) }
+  elseif (%v == 12) {
+   set -l %ignore $u2_draw($u2_next(%seat,1),2)
+   set %u2.turn $u2_next(%seat,2)
+   set %u2.note "El siguiente jugador roba dos y pierde su turno."
+  }
+  else { set %u2.turn $u2_next(%seat,1) }
+  u2_finish %seat
+  return
+ }
+ if (%action == draw && %u2.drawn == -1) {
+  set %u2.vulnerable -1
+  set %u2.proof $slice($list(0),0,0)
+  set %u2.proofviewer -1
+  set -l %id $u2_draw(%seat,1)
+  if (%id != -1 && $u2_match(%id) == true) {
+   set %u2.drawn %id
+   set %u2.note "Podés jugar la carta recién robada o pasar."
+  }
+  else {
+   set %u2.turn $u2_next(%seat,1)
+   set %u2.note "Pasa el turno."
+  }
+  return
+ }
+ if (%action == pass && %u2.drawn != -1) {
+  set %u2.drawn -1
+  set %u2.vulnerable -1
+  set %u2.turn $u2_next(%seat,1)
+ }
+}
+alias -l u2_refresh {
+ if (%u2.mode == pc) {
+  set %u2.viewer 0
+  if (%u2.active == true && %u2.phase != ronda && %u2.turn > 0) {
+   inc %u2.ticket
+   timer 650 u2_bot %u2.ticket
+  }
+ }
+ elseif (%u2.viewer != %u2.turn && %u2.proofwait != true) { set %u2.viewer -1 }
+ u2_view
+}
+alias -l u2_ai {
+ if (%u2.phase == color) {
+  u2_move %u2.turn color -1 $rand(0,3) true
+  return
+ }
+ if (%u2.phase == desafio) {
+  u2_move %u2.turn take4
+  return
+ }
+ if (%u2.vulnerable != -1 && %u2.vulnerable != %u2.turn) { u2_move %u2.turn catch }
+ set -l %choice -1
+ set -l %best -1
+ set -l %color 0
+ set -l %counts $list(0,0,0,0)
+ foreach %c $get(%u2.hands,%u2.turn) {
+  if ($u2_color(%c) >= 0) { setat %counts $u2_color(%c) $calc($get(%counts,$u2_color(%c)) + 1) }
+  if ($u2_can(%u2.turn,%c) == true) {
+   if ($u2_value(%c) != 14 || $u2_legal4(%u2.turn) == true) {
+    set -l %score $u2_points(%c)
+    if ($u2_color(%c) == -1) { set %score 1 }
+    if (%score > %best) { set %best %score | set %choice %c }
+   }
+  }
+ }
+ foreach %i $range(0,3) {
+  if ($get(%counts,%i) > $get(%counts,%color)) { set %color %i }
+ }
+ if (%choice != -1) { u2_move %u2.turn play %choice %color true }
+ elseif (%u2.drawn == -1) { u2_move %u2.turn draw }
+ else { u2_move %u2.turn pass }
+}
+on SIGNAL:u2_bot {
+ if ($1 != %u2.ticket || %u2.mode != pc || %u2.active != true || %u2.turn == 0 || %u2.phase == ronda) { return }
+ u2_ai
+ u2_refresh
+}
+on SIGNAL:u2_new {
+ if (%u2.active == true) { return }
+ set %u2.mode $form(u2_mode)
+ set %u2.n $int($form(u2_players))
+ if (%u2.n < 2 || %u2.n > 10) { set %u2.n 2 }
+ if (%u2.mode == pc && %u2.n > 4) { set %u2.n 4 }
+ set %u2.round 0
+ set %u2.dealer $rand(0,$calc(%u2.n - 1))
+ set %u2.scores $slice($list(0),0,0)
+ foreach %p $range(1,%u2.n) { push %u2.scores 0 }
+ inc %u2.ticket
+ u2_newround
+}
+on SIGNAL:u2_end {
+ set %u2.active false
+ set %u2.phase fin
+ set %u2.note "Mesa terminada."
+ inc %u2.ticket
+ u2_view
+}
+on SIGNAL:u2_next {
+ if (%u2.phase != ronda) { return }
+ u2_newround
+}
+on SIGNAL:u2_reveal {
+ if (%u2.mode != local || %u2.active != true) { return }
+ set %u2.viewer %u2.turn
+ u2_view
+}
+on SIGNAL:u2_play {
+ if (%u2.viewer != %u2.turn || %u2.active != true) { return }
+ set -l %color $int($form(u2_color))
+ u2_move %u2.viewer play $1 %color $form(u2_say)
+ u2_refresh
+}
+on SIGNAL:u2_action {
+ if (%u2.viewer == -1) { return }
+ u2_move %u2.viewer $1 -1 $int($form(u2_color)) false
+ u2_refresh
+}
+alias -l u2_view {
+ view uno2 "UNO autónomo · By DramatiiK Dreams" width 680 height 650 {
+  column gap 7 {
+   text "UNO · juego completo en este addon .hex" bold
+   text %u2.note
+   if (%u2.active != true) {
+    row gap 6 {
+     select u2_mode pc label Modalidad {
+      option pc "Contra computadora"
+      option local "Personas en este equipo"
+     }
+     select u2_players 2 label "Jugadores totales" {
+      foreach %i $range(2,10) { option %i %i }
+     }
+     button "Nueva partida" u2_new
+    }
+    text "Computadora: 2-4 jugadores totales. Personas: 2-10. Sin conexión ni motor UNO externo."
+   }
+   if (%u2.active == true || %u2.phase == final) {
+    row gap 6 {
+     foreach %p $range(0,$calc(%u2.n - 1)) {
+      text "$u2_name(%p): $len($get(%u2.hands,%p)) cartas · $get(%u2.scores,%p) puntos"
+     }
+    }
+    text "Ronda %u2.round · Turno de $u2_name(%u2.turn) · Color $u2_cname(%u2.color)"
+    text "$u2_label(%u2.top)" bg $u2_bg(%u2.top) color $u2_fg(%u2.top) pad 10 bold
+    if (%u2.phase == ronda) {
+     row gap 6 {
+      button "Siguiente ronda" u2_next
+      button "Terminar mesa" u2_end
+     }
+    }
+    elseif (%u2.phase != final) {
+     if (%u2.viewer == -1) {
+      text "Pasá el equipo a $u2_name(%u2.turn). Las cartas quedan ocultas."
+      button "Mostrar mis cartas" u2_reveal
+     }
+     else {
+      row gap 6 {
+       select u2_color 0 label "Color del comodín" {
+        option 0 Rojo
+        option 1 Amarillo
+        option 2 Verde
+        option 3 Azul
+       }
+       checkbox u2_say false label "Decir UNO con esta carta" reset
+      }
+      if (%u2.viewer == %u2.turn) {
+       if (%u2.phase == color) { button "Elegir color inicial" u2_action color }
+       elseif (%u2.phase == desafio) {
+        row gap 6 {
+         button "Robar cuatro" u2_action take4
+         button "Desafiar +4" u2_action challenge
+        }
+       }
+       elseif (%u2.drawn != -1) { button "Pasar" u2_action pass }
+       else { button "Robar una" u2_action draw }
+      }
+      row gap 6 {
+       if (%u2.vulnerable == %u2.viewer) { button "¡UNO!" u2_action uno }
+       elseif (%u2.vulnerable != -1) { button "No dijo UNO" u2_action catch }
+      }
+      text "Cartas de $u2_name(%u2.viewer)" bold
+      row gap 6 {
+       foreach %c $get(%u2.hands,%u2.viewer) {
+        if ($u2_can(%u2.viewer,%c) == true) {
+         button "$u2_label(%c)" u2_play %c width 88 height 64 bg $u2_bg(%c) color $u2_fg(%c)
+        }
+        else {
+         button "$u2_label(%c)" u2_play %c width 88 height 64 bg $u2_bg(%c) color $u2_fg(%c) disabled
+        }
+       }
+      }
+      if (%u2.proofwait == true) { button "Continuar y pasar el equipo" u2_continue }
+      if (%u2.proofviewer == %u2.viewer) {
+       text "Cartas mostradas por el desafío al +4:"
+       row gap 5 {
+        foreach %c %u2.proof { text "$u2_label(%c)" bg $u2_bg(%c) color $u2_fg(%c) pad 5 }
+       }
+      }
+     }
+     button "Terminar mesa" u2_end
+    }
+   }
+   button "Ayuda" u2_help
+  }
+ }
+}
+on SIGNAL:u2_help { uno2ayuda }
+
+on SIGNAL:u2_continue {
+ set %u2.proofwait false
+ u2_refresh
+}
