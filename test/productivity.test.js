@@ -44,6 +44,7 @@ test("Autoaway sets once, returns on activity and preserves manual absence", () 
   service.tick(entries, s, 200);
   assert.deepEqual(lines, ["AWAY :En pausa"]);
   service.tick(entries, s, 0);
+  service.activity("A",entries[0].client,s,"Volví");
   service.observe("A", false);
   assert.deepEqual(lines, ["AWAY :En pausa", "AWAY"]);
   service.setManual("A", true);

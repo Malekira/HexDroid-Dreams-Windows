@@ -64,3 +64,19 @@ dialog .form-content button:not(.irc-swatch):not(.color-swatch):not([data-color]
 .user-profile .profile-action-buttons button[aria-pressed=true]{background:var(--accent);color:#171329;border-color:var(--accent);font-weight:600;}
 .user-profile .profile-action-buttons button{min-width:0;}.profile-invite{grid-column:1;}
 @container(max-width:170px){.user-profile .profile-action-buttons,#whois-profile-dialog .profile-action-buttons{grid-template-columns:minmax(0,1fr)!important;}.profile-operator-actions{grid-template-columns:minmax(0,1fr);}}
+/* WHOIS uses compact controls rather than stretching across the profile. */
+#whois-profile-dialog .profile-action-buttons{grid-template-columns:repeat(2,96px);grid-auto-rows:28px;justify-content:center;gap:5px;margin:10px 0 14px;}
+#whois-profile-dialog .profile-action-buttons .secondary{width:100%;height:28px;min-height:28px;padding:4px 8px;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap;}
+#whois-profile-dialog .profile-action-buttons .secondary:not([aria-pressed=true]),#whois-profile-dialog .user-profile>button:first-child{background:var(--raised);color:var(--text);border:1px solid var(--border);}
+#whois-profile-dialog .user-profile>button:first-child{display:block;width:auto;min-height:28px;height:28px;padding:4px 10px;margin:0 auto 10px;font-size:12px;font-weight:500;line-height:18px;}
+/* Own entry modes and actions share the same top-aligned row. */
+#room-settings-dialog .own-mode-columns{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:16px;}
+#room-settings-dialog .own-mode-columns .own-mode-actions{margin-top:0;}
+#room-settings-dialog .own-mode-options small{display:block;margin-top:8px;}
+.topic-panel,.mdi-topic{background:var(--topic-background,var(--surface));box-sizing:border-box;width:100%;flex-shrink:0;}
+.user-avatar>img,.avatar>img,.profile-photo-button>img{object-fit:cover;}
+.user-nicks-row{display:grid;grid-template-columns:minmax(100px,160px) minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;overflow-wrap:anywhere;}.user-nicks-row .note{grid-column:1/-1;margin:0;}
+.topic-panel,.mdi-topic{color:var(--topic-text,var(--text));}
+#topic-panel,.mdi-window .mdi-topic{background:var(--topic-background,var(--surface));color:var(--topic-text,var(--text));}
+#topic-panel #conversation-subtitle,.mdi-topic .mdi-topic-text{color:var(--topic-text,var(--text));}
+body[data-chat-window-color] :is(#topic-panel,.mdi-topic){background:var(--topic-background,var(--surface));color:var(--topic-text,var(--text));}

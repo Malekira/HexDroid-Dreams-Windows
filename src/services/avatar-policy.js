@@ -100,6 +100,9 @@ function resolveAvatar({
   refresh = false,
   automatic = false,
 }) {
+  const account=typeof state.account==='string'&&state.account&&!['*','0'].includes(state.account)?state.account:null;
+  if(!account)return{url:null,source:'unauthenticated'};
+  nick=account;
   let source, url;
   if (explicit) {
     source = "explicit";
@@ -138,6 +141,7 @@ function resolveAvatar({
       allowed.add(new URL(template).hostname);
     } catch {}
   }
+  if(OFFICIAL_HOSTS.has(u.hostname)&&/\/avatar\/Chat\/[^/]+\.png$/.test(u.pathname))u.pathname="/avatar/Chat/"+encodeURIComponent(account)+".png";
   if (automatic && !allowed.has(u.hostname))
     return { url: null, source, blocked: true };
   if (

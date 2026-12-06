@@ -14,6 +14,7 @@ const SUPPORTED = [
   "labeled-response",
   "away-notify",
   "account-notify",
+  "account-tag",
   "extended-join",
   "multi-prefix",
   "userhost-in-names",
@@ -70,6 +71,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.pendingWhowas = new Map();
       this.whoRequests = new (require("./who-requests").WhoRequests)();
       this.identityCache = new (require("./identity-cache").IdentityCache)();
+      this.idleQuery=new (require('./idle-query').IdleQuery)(this);
       this.avatarDiscovery = profile.avatarDiscovery !== false;
       this.avatarSequence = 0;
     }
@@ -89,6 +91,12 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         value: patch.metadata?.avatar,
       });
     }
+    accountState(nick,account){
+      nick=String(nick||'').split('!')[0];if(!nick)return;account=typeof account==='string'&&!['*','0'].includes(account)?account:'';
+      const key=fold(nick),old=this.userStates.get(key)||{};if(old.account===account)return;
+      const next={...old,account,avatarVersion:++this.avatarSequence};if(old.account&&old.account!==account){next.metadata={...old.metadata};delete next.metadata.avatar;delete next.metadata['avatar-url'];next.legacyPhoto=null;}
+      this.userStates.set(key,next);this.emit('user-state',{nick,...next});if(fold(nick)===fold(this.nick)&&this.ready)try{this.publishOwnAvatar(true);}catch(e){this.emit('problem',e.message);}
+    }
     learnPhoto(nick, realName) {
       const photo = require("./avatar-policy").legacyPhoto(realName);
       this.updateAvatar(nick, { legacyPhoto: photo });
@@ -102,6 +110,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       const url = this.profile.publishPhoto
         ? require("./avatar-policy").resolveAvatar({
             nick: this.nick,
+            state:this.userStates.get(fold(this.nick))||{},
             explicit: this.ownAvatarTemplate,
             refresh: true,
           }).url || ""
@@ -607,7 +616,9 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if(["463","464","465","466"].includes(c)){this.fail(p.slice(1).join(" ")||"El servidor rechazó la conexión ("+c+").",c);return;}
       if(c==="NOTICE"&&!(m.prefix||"").includes("!")&&/\b(?:[zgk]-?line[ds]?|bann?ed|closing link|connection (?:denied|refused))\b/i.test(p.at(-1)||""))this.reportConnectionError(p.at(-1),{code:c,fatal:false});
       if(!this.ready&&/^[45]\d\d$/.test(c)&&c!=="422")this.reportConnectionError(p.slice(1).join(" "),{code:c,fatal:false});
-      const identityObservation=require('./identity-observation').decode(m);if(identityObservation){const observation={...identityObservation,own:fold(identityObservation.nick)===fold(this.nick)};this.identityCache.observe(observation);if(observation.kind==='seen'&&observation.host)this.presence.observeIdentity(observation);this.emit('identity-observation',observation);}
+      this.idleQuery.receive(m);
+      if(c==='JOIN'&&p.length<3&&fold(m.nick)!==fold(this.nick)&&![...this.members.values()].some(group=>group.has(fold(m.nick))))this.accountState(m.nick,'');
+      const identityObservation=require('./identity-observation').decode(m);if(identityObservation){const observation={...identityObservation,own:fold(identityObservation.nick)===fold(this.nick)};this.identityCache.observe(observation);if(Object.hasOwn(observation,'account'))this.accountState(observation.nick,observation.account);if(observation.kind==='seen'&&observation.host)this.presence.observeIdentity(observation);this.emit('identity-observation',observation);}
       // Dialog addons need $address for a new private sender even without shared rooms.
       // Reuse the actual IRC prefix in the session cache; do not issue WHO/WHOIS.
       if(c==='PRIVMSG'||c==='NOTICE'){
@@ -765,7 +776,11 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         } catch (e) {
           this.emit("problem", e.message);
         }
-      if (c === "QUIT") this.userStates.delete(fold(m.nick));
+      if(c==='900')this.accountState(p[1]||this.nick,p[2]);
+      if(c==='901')this.accountState(this.nick,'');
+      if(c==='903'&&['PLAIN','SCRAM-SHA-256','SCRAM-SHA-256-PLUS'].includes(this.profile.sasl)&&!this.userStates.get(fold(this.nick))?.account)this.accountState(this.nick,this.profile.saslUsername||'');
+      if(m.tags&&Object.hasOwn(m.tags,'account'))this.accountState(m.nick,m.tags.account);
+      if (c === "QUIT") {this.accountState(m.nick,'');this.userStates.delete(fold(m.nick));}
       if (c === "NICK") {
         const old = this.userStates.get(fold(m.nick));
         this.userStates.delete(fold(m.nick));
@@ -1017,6 +1032,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.currentMessage = m;this.currentPresenceRoutine=!!routinePresence;
       try {
         super.handle(m);
+        if(c==='001')for(const [nick,state]of this.userStates)if(state.account)this.emit('user-state',{nick,...state});
         if (
           [
             "JOIN",
@@ -1397,16 +1413,18 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         );
       }
     }
-    join(channel) {
+    join(channel, suppliedKey) {
       token(channel, "Canal");
       if (!/^[#&+!]/.test(channel)) throw new Error("Canal no válido.");
-      const key = this.secrets.channelKeys?.[channel];
+      const key = suppliedKey ?? this.secrets.channelKeys?.[channel];
       if (key) token(key, "Clave de canal");
+      if(suppliedKey!==undefined){this.secrets.channelKeys||={};this.secrets.channelKeys[channel]=suppliedKey;}
       this.sendRaw("JOIN " + channel + (key ? " " + key : ""));
     }
-    disconnect() {
+    disconnect(reason) {
+      this.idleQuery.close();
       this.closed = true;
       clearTimeout(this.capTimer);
-      super.disconnect();
+      super.disconnect(reason);
     }
   };

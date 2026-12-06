@@ -83,7 +83,9 @@
         "text",
         s.autoAwayMessage || "Ausente por inactividad",
       ).maxLength = 100;
-      field("autoAwayReturn", "Quitar Autoaway al volver");
+      field("autoAwayReturn", "Quitar Autoaway al enviar un mensaje");
+      field("autoAwayNickEnabled", "Cambiar nick al activar Autoaway", "checkbox", s.autoAwayNickEnabled===true);
+      field("autoAwayNick", "Nick durante Autoaway", "text", s.autoAwayNick||"");
     }
     if (key === "notice") {
       const row = el("div", "notice-destinations"),

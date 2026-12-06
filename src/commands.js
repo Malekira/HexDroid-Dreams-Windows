@@ -1,5 +1,5 @@
 "use strict";
-const { token, cleanText } = require("./irc");
+const { token, cleanText, fold } = require("./irc");
 function executeInput(client, target, text, emit = () => {}) {
   if (!client?.ready) throw new Error("Conecta primero esta red.");
   const statusRaw = target === "*" && typeof text === "string" && /^\/(?:raw|quote)\s/i.test(text);
@@ -40,7 +40,13 @@ function executeInput(client, target, text, emit = () => {}) {
       throw new Error("Selecciona una sala para esta acción.");
     return target;
   };
-  if (command === "join" || command === "j") { const room=/^[#&+!]/.test(args)?args:"#"+args; token(room,"Sala"); if(room.length<2)throw new Error("Indica una sala."); client.join(room); }
+  if (command === "join" || command === "j") {
+    const [rooms,keys,...extra]=args.split(/\s+/);if(!rooms||extra.length)throw Error('Uso: /join #sala [clave]');
+    if(rooms==='0'){if(keys)throw Error('JOIN 0 no acepta clave.');client.sendRaw('JOIN 0');return;}
+    const names=rooms.split(',').map(room=>/^[#&+!]/.test(room)?room:'#'+room),secrets=keys?.split(',')||[];
+    for(const room of names){token(room,'Sala');if(room.length<2)throw Error('Indica una sala.');}for(const key of secrets)token(key,'Clave');
+    if(secrets.length>names.length)throw Error('Hay más claves que salas.');for(let i=0;i<names.length;i++)client.join(names[i],secrets[i]);
+  }
   else if (command === "identify") {
     if (!args)
       throw new Error(
@@ -55,6 +61,7 @@ function executeInput(client, target, text, emit = () => {}) {
     token(target,"Destino");if(target==='*'||target==='*consultas*')throw new Error("Selecciona una sala o un privado para lanzar el dado.");
     client.sendMessage(target,"lanza un dado de 6 lados y obtiene "+require('node:crypto').randomInt(1,7)+" 🎲",true);
   } else if (command === "me") client.sendMessage(target, args, true);
+  else if(command==="idle"){token(args||target,"Apodo");if(!client.idleQuery)throw Error("Consulta de idle no disponible.");client.idleQuery.query(args||target);emit("query",{target:"*consultas*"});}
   else if (command === "query") {
     token(args, "Apodo");
     emit("query", { target: args });
@@ -78,52 +85,37 @@ function executeInput(client, target, text, emit = () => {}) {
         originTarget:target,
       });
     }
-  } else if (command === "part")
-    client.sendRaw(`PART ${channel()} :${args || "Hasta pronto"}`);
-  else if (command === "cycle") {
-    client.sendRaw(`PART ${channel()} :${args || "Volviendo"}`);
-    client.join(target);
+  } else if (['part','leave','cycle','hop','rejoin'].includes(command)) {
+    const words=args.split(/\s+/),explicit=/^[#&+!]/.test(words[0]),room=explicit?words.shift():channel(),reason=(explicit?words.join(' '):args)||(['part','leave'].includes(command)?'Hasta pronto':'Volviendo');
+    for(const name of room.split(',')){token(name,'Sala');if(!/^[#&+!].+/.test(name))throw Error('Sala no válida.');}
+    if(!['part','leave'].includes(command)&&room.includes(','))throw Error('Uso: /hop [#sala] [motivo]');
+    if(!['part','leave'].includes(command)&&client.joined&&!client.joined.has(fold(room)))throw Error('No estás en esa sala.');
+    client.sendRaw('PART '+room+' :'+reason);if(!['part','leave'].includes(command))client.join(room);
   } else if (command === "nick") {
     token(args, "Apodo");
     client.sendRaw(`NICK ${args}`);
   } else if (command === "whois" || command === "who") {
-    token(args || target, "Destino");
-    if (typeof client.request === "function")
-      client.request(`${command.toUpperCase()} ${command==="whois"?(args||target)+" "+(args||target):args||target}`, "*consultas*");
-    else client.sendRaw(`${command.toUpperCase()} ${command==="whois"?(args||target)+" "+(args||target):args||target}`);
-    emit("query",{target:"*consultas*",...(command==="whois"?{whois:args||target}:{})});
-  } else if (command === "topic")
-    client.sendRaw(`TOPIC ${channel()}${args ? " :" + args : ""}`);
-  else if (command === "mode") client.sendRaw(`MODE ${args || channel()}`);
+    const words=(args||target).split(/\s+/);for(const word of words)token(word.replace(/,/g,''),'Destino');if(command==='whois'&&words.length>2)throw Error('Uso: /whois [servidor] nick');
+    const nick=words.at(-1),line=command.toUpperCase()+' '+(command==='whois'&&words.length===1&&!nick.includes(',')?nick+' '+nick:words.join(' '));
+    if(typeof client.request==='function')client.request(line,'*consultas*');else client.sendRaw(line);
+    emit('query',{target:'*consultas*',...(command==='whois'?{whois:nick}:{})});
+  } else if (command === "topic") {
+    const space=args.indexOf(' '),explicit=/^[#&+!]/.test(args),room=explicit?(space<0?args:args.slice(0,space)):channel(),body=explicit?(space<0?'':args.slice(space+1)):args;token(room,'Sala');
+    client.sendRaw('TOPIC '+room+(body?' :'+body.replace(/^:/,''):''));
+  }
+  else if (command === "mode") {const destination=/^[#&+!]/.test(target)?channel():client.nick;const value=args&&/^[+-]/.test(args)?destination+' '+args:args||destination;client.sendRaw('MODE '+value);}
   else if (
     ["op", "deop", "voice", "devoice", "ban", "unban"].includes(command)
   ) {
-    token(args, "Usuario o máscara");
-    const mode = {
-      op: "+o",
-      deop: "-o",
-      voice: "+v",
-      devoice: "-v",
-      ban: "+b",
-      unban: "-b",
-    }[command];
-    client.sendRaw(`MODE ${channel()} ${mode} ${args}`);
-  } else if (command === "kick") {
-    const [nick, ...reason] = args.split(" ");
-    token(nick, "Apodo");
-    client.sendRaw(
-      `KICK ${channel()} ${nick} :${reason.join(" ") || "Expulsado"}`,
-    );
+    const words=args.split(/\s+/).filter(Boolean),room=/^[#&+!]/.test(words[0]||'')?words.shift():channel();token(room,'Sala');
+    const mode={op:'o',deop:'o',voice:'v',devoice:'v',ban:'b',unban:'b'}[command],minus=['deop','devoice','unban'].includes(command);
+    if(!words.length){if(command==='ban'){serverRequest('MODE '+room+' +b');return;}throw Error('Indica un usuario o máscara.');}
+    if(words.length>4)throw Error('Usá como máximo cuatro usuarios por comando.');for(const word of words)token(word,'Usuario o máscara');client.sendRaw('MODE '+room+' '+(minus?'-':'+')+mode.repeat(words.length)+' '+words.join(' '));
+  } else if (command === "kick" || command === "kickban") {
+    const words=args.split(/\s+/),room=/^[#&+!]/.test(words[0])?words.shift():channel(),nick=words.shift();token(room,'Sala');token(nick,'Apodo');
+    if(command==='kickban')client.sendRaw('MODE '+room+' +b '+nick+'!*@*');client.sendRaw('KICK '+room+' '+nick+' :'+(words.join(' ').replace(/^:/,'')||'Expulsado'));
   } else if (command === "invite") {
-    token(args, "Apodo");
-    client.sendRaw(`INVITE ${args} ${channel()}`);
-  } else if (command === "kickban") {
-    const [nick, ...reason] = args.split(" ");
-    token(nick, "Apodo");
-    client.sendRaw(`MODE ${channel()} +b ${nick}!*@*`);
-    client.sendRaw(
-      `KICK ${target} ${nick} :${reason.join(" ") || "Expulsado"}`,
-    );
+    const [nick,room,...extra]=args.split(/\s+/);token(nick,'Apodo');if(extra.length)throw Error('Uso: /invite nick [#sala]');const destination=room||channel();token(destination,'Sala');if(!/^[#&+!]/.test(destination))throw Error('Sala no válida.');client.sendRaw('INVITE '+nick+' '+destination);
   } else if (command === "amsg" || command === "ame") {
     for (const joined of client.joined?.values() || [])
       client.sendMessage(joined, args, command === "ame");
@@ -167,17 +159,17 @@ function executeInput(client, target, text, emit = () => {}) {
       "whowas",
       "knock",
       "oper",
-      "kill",
       "kline",
       "unkline",
       "gline",
       "ungline",
       "rehash",
-      "wallops",
     ].includes(command)
   )
     serverRequest(command.toUpperCase() + (args ? " " + args : ""));
-  else if (command === "quit") client.disconnect();
+  else if (command === "quit") client.disconnect(args||undefined);
+  else if(command==='kill'){const [nick,...reason]=args.split(/\s+/);token(nick,'Apodo');serverRequest('KILL '+nick+' :'+(reason.join(' ')||'Desconectado'));}
+  else if(command==='wallops'){if(!args)throw Error('Uso: /wallops mensaje');serverRequest('WALLOPS :'+args.replace(/^:/,''));}
   else if (command === "raw" || command === "quote") {
     if (!args) throw new Error("Introduce un comando IRC.");
     if(/^(?:PRIVMSG|NOTICE|TAGMSG)\s/i.test(args))client.sendRaw(args,{statusCommand:statusRaw});else serverRequest(args,{statusCommand:statusRaw});

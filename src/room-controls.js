@@ -24,7 +24,7 @@
   divider.setAttribute("aria-orientation", "horizontal");
   divider.setAttribute("aria-valuemin", "32");
   divider.setAttribute("aria-valuemax", "320");
-  document.querySelector(".chat-heading").after(divider);
+  (topic.closest(".topic-panel")||topic).after(divider);
   function topicSettings() {
     const shown = config.settings.showTopic !== false;
     document.body.classList.toggle("topic-hidden", !shown);
@@ -250,8 +250,8 @@
     const list = el("div", "notify-list");
     list.id = "notify-list";
     body.append(list);
-    option("Mostrar eventos en un privado", "notifyPrivateLog");
-    action(body,"Abrir registro Notify",()=>{dialog.close();choose(notifyNetwork==='all'?active.id:notifyNetwork,'*notify*');});
+    option("Mostrar eventos en Eventos", "eventsEnabled");
+    action(body,"Abrir Eventos",()=>{dialog.close();choose(notifyNetwork==='all'?active.id:notifyNetwork,'*notify*');});
     option("Avisar cambios de conexión", "notifyPresence");
     option("Avisar también desconexiones", "notifyPresenceOffline");
     option("Avisar cambios de nick", "notifyNickChanges");

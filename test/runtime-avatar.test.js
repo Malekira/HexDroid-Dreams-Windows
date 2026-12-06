@@ -52,12 +52,14 @@ function fixture() {
 test("Automatic thumbnails use announced metadata instead of the nick template and respect an explicit removal", async () => {
   const f = fixture();
   f.client.userStates.set("alice", {
+    account:"Alice",
     metadata: { avatar: "https://photos.example/announced.png?v=2" },
     avatarVersion: 1,
   });
   assert.ok((await f.load()).image);
   assert.deepEqual(f.requests, ["https://photos.example/announced.png?v=2"]);
   f.client.userStates.set("alice", {
+    account:"Alice",
     metadata: { avatar: "" },
     avatarVersion: 2,
   });
@@ -68,6 +70,7 @@ test("A download that completes after newer metadata arrives cannot replace the 
   const f = fixture();
   let finish;
   f.client.userStates.set("alice", {
+    account:"Alice",
     legacyPhoto: "/old.png",
     avatarVersion: 1,
   });
@@ -77,6 +80,7 @@ test("A download that completes after newer metadata arrives cannot replace the 
   };
   const pending = f.load();
   f.client.userStates.set("alice", {
+    account:"Alice",
     metadata: { avatar: "https://photos.example/new.png" },
     avatarVersion: 2,
   });
@@ -87,6 +91,7 @@ test("A download that completes after newer metadata arrives cannot replace the 
 test("An unconfigured metadata domain never starts an automatic download", async () => {
   const f = fixture();
   f.client.userStates.set("alice", {
+    account:"Alice",
     metadata: { avatar: "https://unconfigured.example/photo.png" },
     avatarVersion: 1,
   });

@@ -5,9 +5,11 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
   "use strict";
   const user = [
-    ["join", "sala", "Entrar en sala"],
+    ["join", "sala [clave]", "Entrar en sala"],
     ["j", "sala", "Entrar en sala (alias)"],
     ["part", "motivo", "Salir de la sala", "channel"],
+    ["hop", "[sala] [motivo]", "Salir y volver a entrar", "channel"],
+    ["rejoin", "[sala] [motivo]", "Volver a entrar (alias)", "channel"],
     ["cycle", "motivo", "Volver a entrar", "channel"],
     ["nick", "apodo", "Cambiar nick"],
     ["query", "apodo", "Abrir privado"],
@@ -20,6 +22,7 @@
     ["ame", "acción", "Acción en todas las salas"],
     ["whois", "apodo", "Consultar perfil"],
     ["who", "apodo o sala", "Consultar usuarios"],
+    ["idle", "apodo", "Consultar idle sin WHOIS (WHOX)"],
     ["whowas", "apodo", "Consultar nick anterior"],
     ["names", "sala", "Lista de usuarios"],
     ["topic", "", "Consultar topic", "channel"],

@@ -38,6 +38,7 @@ class Runtime {
     this.launchers = new Map();
     this.badge = 0;
     this.notificationLog = [];
+    this.nickHistory=new (require('./nick-history').NickHistory)(directory);
     this.autoAway=new (require('./auto-away').AutoAway)();
 
     try {
@@ -281,8 +282,8 @@ class Runtime {
       const name=type==='nick'?'NICK':type==='channel'&&data.action==='part'?data.action.toUpperCase():null;
       if(name)this.mirc.event(name,{network:id,buffer:data.target||'*',chan:data.target||'',nick:data.old||data.nick||'',newnick:data.nick||'',host:data.host||'',ident:data.ident||'',text:data.reason||''},name==='PART'?String(data.reason||'').split(/\s+/):[data.nick||'']).catch(e=>this.emit(id,'problem',{text:'Addon mIRC: '+e.message}));
     }
-    if(type==='identity-observation'){this.identityTracker?.observe(id,{...data,server:this.sessions?.get?.(id)?.profile.host||this.getConfig().profiles?.find(p=>p.id===id)?.host||''});return;}
-    if(type==='status'&&data.state==='disconnected')this.identityTracker?.disconnect(id);
+    if(type==='identity-observation'){try{const previous=this.nickHistory?.observe(id,data)||[];if(previous.length)Runtime.prototype.recordEvent.call(this,id,{nick:data.next||data.nick,text:(data.next||data.nick)+' entró antes como: '+[...new Set(previous.map(row=>row.nick))].slice(0,30).join(', ')+' · Coincidencia de host/vhost, no identidad confirmada.',category:'nick-history'});}catch(e){this.emit(id,'problem',{text:'Nicks de usuario: '+e.message});}this.identityTracker?.observe(id,{...data,server:this.sessions?.get?.(id)?.profile.host||this.getConfig().profiles?.find(p=>p.id===id)?.host||''});return;}
+    if(type==='status'&&data.state==='disconnected'){this.identityTracker?.disconnect(id);this.nickHistory?.disconnect(id);}
     if(type==='server'&&data.target==='*rastreo*')return;
     if (type === "protocol") {
       if (this.getConfig().settings.protocolLogging)
@@ -313,7 +314,7 @@ class Runtime {
       );
     }
     if((type==='presence'||type==='presence-nick')&&data.hostPending){this.emit(id,type,data);return;}
-    if(type==='presence'||type==='presence-nick'){const feed=require('./notify-feed').entry(this.getConfig(),id,type,data);if(feed)this.emit(id,'notify-log',feed);}
+    if(type==='presence'||type==='presence-nick'){const feed=require('./notify-feed').entry(this.getConfig(),id,type,data);if(feed)Runtime.prototype.recordEvent.call(this,id,{...feed,eventKey:type==='presence-nick'?'nick:'+data.old+':'+data.newNick:undefined});}
     if((type==='presence'||type==='presence-nick')&&!data.privateOnly&&!data.initial&&!data.duplicate&&!(type==='presence'&&data.renamed)){
       const s=this.getConfig().settings,renamed=type==='presence-nick',kind=renamed?'nick':data.online?'online':'offline';
       if(!(s.mutedUsers?.[id]||[]).some(n=>[data.nick,data.old,data.newNick].some(name=>name&&require('../irc').fold(n)===require('../irc').fold(name)))){
@@ -326,8 +327,11 @@ class Runtime {
         }
       }
     }
+    if(type==='nick'&&(data.targets||[]).length)Runtime.prototype.recordEvent.call(this,id,{nick:data.nick,text:data.old+' → '+data.nick+' cambió de nick.',category:'nick',eventKey:'nick:'+data.old+':'+data.nick});
+    if(type==='clones')Runtime.prototype.recordEvent.call(this,id,{nick:data.nicks?.[0],text:'Posibles clones (mismo host/vhost '+data.host+'): '+(data.nicks||[]).join(', '),category:'clones',eventKey:'clones:'+data.host+':'+(data.nicks||[]).join(',')});
     if(data.notificationOnly&&(type==='presence'||type==='presence-nick'))return;
     if (type === "message") {
+      if(!data.account)data={...data,account:this.sessions?.get?.(id)?.userStates?.get(require("../irc").fold(data.nick))?.account||""};
       if (
         !data.own &&
         (this.getConfig().settings.ignoredUsers?.[id] || []).some(
@@ -414,7 +418,7 @@ class Runtime {
       );
     if(type==='channel'&&data.action==='join')await this.scripts.event('JOIN',{network:id,buffer:data.target,chan:data.target,nick:data.nick,host:data.host||'',ident:data.ident||'',own:!!data.own});
     if(type==='nick')await this.scripts.event('NICK',{network:id,buffer:(data.targets||[])[0]||'*',chan:(data.targets||[])[0]||'*',nick:data.old,newnick:data.nick,host:data.host||'',ident:data.ident||'',own:!!data.own});
-    if(type==='away-state')this.autoAway?.observe(id,data.away);
+    if(type==='away-state')this.autoAway?.observe(id,data.away,this.sessions.get(id));
     if(type==='status'&&data.state==='disconnected')this.autoAway?.forget(id);
     if(type==='status')this.writeTextLog(id,{target:'*',event:true,text:data.text||data.state});
     const roomEvents=[];
@@ -431,7 +435,12 @@ class Runtime {
     }
     this.emit(id, type, data);
   }
-  recordWatch(id,data){const entry={...data,key:require('node:crypto').randomUUID(),network:id,time:data.time||new Date().toISOString(),read:false};this.watchNotificationLog ||= [];this.watchNotificationLog.push(entry);if(this.watchNotificationLog.length>500)this.watchNotificationLog.shift();this.emit(id,'watch-notification-entry',{entry});}
+  recordEvent(id,data){
+    if(this.getConfig().settings.eventsEnabled===false)return;this.eventKeys||=new Map();const key=id+'|'+(data.eventKey||'');if(data.eventKey&&Date.now()-(this.eventKeys.get(key)||0)<3000)return;if(data.eventKey)this.eventKeys.set(key,Date.now());if(this.eventKeys.size>1000)this.eventKeys.delete(this.eventKeys.keys().next().value);
+    const entry={...data,target:'*notify*',nick:data.nick||'Eventos',event:true,eventType:'notify',activity:true,time:data.time||new Date().toISOString()};
+    this.writeTextLog?.(id,entry);if(this.history&&this.getConfig().settings.historyEnabled)guardHistoryWrite(this,id,()=>this.history.append(id,entry));this.emit(id,'notify-log',entry);
+  }
+  recordWatch(id,data){const entry={...data,key:require('node:crypto').randomUUID(),network:id,time:data.time||new Date().toISOString(),read:false};this.watchNotificationLog ||= [];this.watchNotificationLog.push(entry);if(this.watchNotificationLog.length>500)this.watchNotificationLog.shift();this.emit(id,'watch-notification-entry',{entry});if(this.getConfig&&data.kind!=='notify')Runtime.prototype.recordEvent.call(this,id,{nick:data.nick,text:data.text,category:data.kind,time:data.time});}
   invitation(id,data){
     if(data.historical||(this.getConfig().settings.ignoredUsers?.[id]||[]).some(n=>require('../irc').fold(n)===require('../irc').fold(data.nick||'')))return;
     const text=data.nick+' te invitó a '+data.channel+'.',settings=this.getConfig().settings,privateCopy=settings.invitePrivate!==false;
@@ -554,7 +563,9 @@ class Runtime {
       if (result.handled) return { ok: true };
       if ((await this.mirc.alias(m[1],fields,m[2].split(/\s+/).filter(Boolean))).handled) return {ok:true};
     }
-    if(/^\/(away|back)(?:\s|$)/i.test(text)){const match=/^\/(away|back)\s*(.*)$/i.exec(text);this.autoAway?.setManual(id,match[1].toLowerCase()==="away"&&!!match[2]);}
+    if(/^\/quit(?:\s|$)/i.test(text)){const reason=text.replace(/^\/quit\s*/i,'');if(/[\r\n\0]/.test(reason))throw new Error('Motivo de salida inválido.');this.sessions.disconnect(id,reason||undefined);return {ok:true};}
+    if(/^\/(away|back)(?:\s|$)/i.test(text)){const match=/^\/(away|back)\s*(.*)$/i.exec(text);this.autoAway?.setManual(id,match[1].toLowerCase()==="away"&&!!match[2],this.sessions.get(id));}
+    this.autoAway?.activity(id,this.sessions.get(id),this.getConfig().settings,text);
     executeInput(this.sessions.get(id), target, text, (type, data) =>
       this.emit(id, type, data),
     );
@@ -794,6 +805,8 @@ class Runtime {
       case 'bans.list':require('./moderation').request(client,data.channel,data.mode||'b',data.service||'ChanServ');return{ok:true,canRemove:require('./moderation').canModerate(client,data.channel)};
       case 'bans.remove':require('./moderation').remove(client,data);return{ok:true};
       case 'user.invite': {if(!client?.ready)throw Error('Conectate a esta red.');require('../irc').token(data.nick,'Apodo');require('./room-settings').channel(data.channel);if(!client.joined.has(require('../irc').fold(data.channel)))throw Error('Entrá en esta sala antes de invitar.');client.sendRaw('INVITE '+data.nick+' '+data.channel);return{ok:true};}
+      case 'user.idle':return client?.idleQuery.query(data.nick);
+      case 'user.nicks':if(!this.getConfig().profiles.some(p=>p.id===id))throw Error('Elegí una red guardada.');await this.nickHistory.importJournal();return this.nickHistory.query(id,data.query);
       case 'user.cached':return client?.userStates.get(require('../irc').fold(data.nick))?.whoisTime||{};
       case 'user.whois':
         if(!client?.ready)throw new Error('Conecta esta red.');require('../irc').token(data.nick,'Apodo');client.request('WHOIS '+data.nick+' '+data.nick,'*consultas*');return{ok:true};
@@ -804,7 +817,7 @@ class Runtime {
         const resolved=this.resolvePhoto(id,data.nick,{explicit:data.url,refresh:true});if(!resolved.url)throw new Error('Este usuario no anuncia una foto válida.');
         const endpoint=new URL(resolved.url);
         if(!data.url&&this.resolvePhoto(id,data.nick,{automatic:true}).blocked&&!(await this.confirm('¿Cargar la foto de '+endpoint.hostname+'?','El servidor web recibirá tu dirección IP.')))return{cancelled:true};
-        const r=await this.web.request(endpoint.toString(),{domains:[endpoint.hostname],maxBytes:5242880});if(r.status!==200)throw new Error('Foto no encontrada (HTTP '+r.status+').');const mime=imageMime(r.body);if(!mime)throw new Error('La dirección no devolvió una imagen.');
+        const r=await this.web.request(endpoint.toString(),{domains:[endpoint.hostname],maxBytes:5242880});const currentPhoto=this.resolvePhoto(id,data.nick,{explicit:data.url});if(!currentPhoto.url||currentPhoto.client!==resolved.client||currentPhoto.version!==resolved.version)throw Error('La foto ya no está disponible.');if(r.status!==200)throw new Error('Foto no encontrada (HTTP '+r.status+').');const mime=imageMime(r.body);if(!mime)throw new Error('La dirección no devolvió una imagen.');
         const picture=this.electron.nativeImage.createFromBuffer(r.body);if(picture.isEmpty()||picture.getSize().width*picture.getSize().height>32000000)throw new Error('Imagen no válida o demasiado grande.');
         const cacheId=require('node:crypto').randomUUID();if(this.mediaCache.size>=10)this.mediaCache.delete(this.mediaCache.keys().next().value);this.mediaCache.set(cacheId,{bytes:r.body,mime});return{cacheId,image:'data:'+mime+';base64,'+r.body.toString('base64')};}
 
@@ -1501,6 +1514,7 @@ class Runtime {
   close() {
     if(this.closed)return;this.closed=true;
     clearInterval(this.awayTimer);clearInterval(this.trackerTimer);this.identityTracker?.close();
+    this.nickHistory?.close();
     this.uno?.close();
     this.mines?.close();
     this.games?.close();

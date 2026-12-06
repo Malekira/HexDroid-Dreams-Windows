@@ -171,9 +171,9 @@ class IrcClient extends EventEmitter {
     }
   }
   bareNick(user) { let i = 0; while (this.prefixes.includes(user[i]) && i < user.length) i++; return user.slice(i).split('!')[0]; }
-  disconnect() {
+  disconnect(reason = "Hasta pronto") {
     if (!this.socket) return;
-    if (this.socket.writable && !this.socket.destroyed) { try { this.sendRaw('QUIT :Hasta pronto'); } catch {} this.socket.end(); }
+    if (this.socket.writable && !this.socket.destroyed) { try { cleanText(reason);this.sendRaw('QUIT :'+reason); } catch {} this.socket.end(); }
     else this.socket.destroy();
     this.closeTimer = setTimeout(() => this.socket?.destroy(), 1500); this.closeTimer.unref();
   }

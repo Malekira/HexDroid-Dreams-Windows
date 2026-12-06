@@ -54,9 +54,9 @@
     return avatarFor(id, nick);
   }
   const full = floating("photo-dialog", "Foto completa", true);
-  let fullRequest = 0;
+  let fullRequest = 0,fullSubject=null;
   async function showPhoto(id, nick, url) {
-    const request = ++fullRequest;
+    const request = ++fullRequest;fullSubject={id,nick};
     full.body.replaceChildren(el("p", "muted", "Cargando foto…"));
     if (!full.dialog.open) full.dialog.showModal();
     try {
@@ -81,6 +81,7 @@
     }
   }
   full.dialog.addEventListener("close", () => fullRequest++);
+  api.onEvent(event=>{if(event.type==='nick'&&fullSubject?.id===event.id&&fold(fullSubject.nick)===fold(event.old))fullSubject.nick=event.nick;if(event.type==='user-state'&&Object.hasOwn(event,'account')&&!event.account&&fullSubject?.id===event.id&&fold(fullSubject.nick)===fold(event.nick)&&full.dialog.open){fullRequest++;full.body.replaceChildren(el('p','note','Foto no disponible: el usuario no está identificado.'));}});
   const whoisWindow = floating("whois-profile-dialog", "WHOIS", true);
   const userPanel = el("section", "user-profile");
   userPanel.id = "user-profile";
@@ -120,7 +121,7 @@
       img.src = src;
       img.alt = "Foto de " + nick;
       photo.append(img);
-    } else photo.textContent = nick.slice(0, 2);
+    } else {img.src="assets/user-silhouette.svg";img.alt="Sin foto";photo.append(img);photo.disabled=true;}
     photo.onclick = () => run(() => showPhoto(id, nick));
     userPanel.append(photo);
     if (viewing.floating && (details.error || !details.complete))
@@ -612,8 +613,10 @@
           .trim(),
       ],
       ["inputText","Color del texto en el cuadro de escritura",getComputedStyle(document.documentElement).getPropertyValue("--text").trim()],
+      ["topicBackground","Fondo del topic",getComputedStyle(document.documentElement).getPropertyValue("--surface").trim()],
     ])
       appearanceFields[key] = field(grid, label, "color", a[key] || fallback);
+    const initialWindowBackground=appearanceFields.windowBackground.value;
     const font = field(grid, "Fuente", "select");
     for (const name of ["Segoe UI", "Consolas", "Arial", "Cascadia Mono"])
       font.append(el("option", "", name));
@@ -663,7 +666,7 @@
           "[12:34] {" + (active ? network(active.id).nick : "TuNick") + "}",
         ),
       );
-      const frame=el('div','preview-window-header','Ventana de sala');frame.style.background=appearanceFields.windowBackground.value;frame.style.color=DreamsFormatting.readableColor(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),appearanceFields.windowBackground.value);preview.prepend(frame);
+      const frame=el('div','preview-window-header','Ventana de sala');frame.style.background=appearanceFields.windowBackground.value;frame.style.color=DreamsFormatting.readableColor(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),appearanceFields.windowBackground.value);preview.prepend(frame);const topicSample=el('div','preview-topic','Topic de la sala');topicSample.style.background=appearanceFields.topicBackground.value;topicSample.style.color=DreamsFormatting.readableColor(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),appearanceFields.topicBackground.value);frame.after(topicSample);
       const text = el("p");
       DreamsFormatting.render(
         text,
@@ -700,11 +703,12 @@
         config.settings.coloredNicks = appearanceFields.nicks.checked;
         config.settings.ownNickColor = ownColor.value;
         config.settings.roomAppearance = {
-          background: appearanceFields.background.value,windowBackground:appearanceFields.windowBackground.value,
+          background: appearanceFields.background.value,topicBackground:appearanceFields.topicBackground.value,windowBackground:appearanceFields.windowBackground.value,
           inputBackground: appearanceFields.inputBackground.value,inputText:appearanceFields.inputText.value,
           text: appearanceFields.text.value,
           style: style.value,
         };
+        if(!a.windowBackground&&appearanceFields.windowBackground.value===initialWindowBackground)delete config.settings.roomAppearance.windowBackground;
         await persist();
         applySettings();
         render();
@@ -732,6 +736,7 @@
     baseApply();
     const a = config.settings.roomAppearance || {},
       messages = $("messages");
+    document.documentElement.style.setProperty('--topic-background',a.topicBackground||'var(--surface)');document.documentElement.style.setProperty('--topic-text',a.topicBackground?DreamsFormatting.readableColor(getComputedStyle(document.documentElement).getPropertyValue("--text").trim(),a.topicBackground):'var(--text)');
     document.body.classList.toggle(
       "plain-nicks",
       config.settings.coloredNicks === false,

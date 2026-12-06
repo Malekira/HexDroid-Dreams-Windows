@@ -10,7 +10,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 18
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +22,9 @@ jobs:
       - run: npm test
       - run: npm run test:desktop
         timeout-minutes: 3
+      - name: Test accounts, Autoaway, Eventos and WHOX
+        run: node scripts/smoke-december-desktop.js
+        timeout-minutes: 2
       - name: Test native mSL addon
         run: node scripts/smoke-mirc-desktop.js
         timeout-minutes: 2
@@ -164,6 +167,13 @@ jobs:
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-uno-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged accounts, Autoaway, Eventos and WHOX
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-december-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
       - uses: actions/upload-artifact@v4
         with:
@@ -190,7 +200,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           file="HexDreams-IRC-${version}-Windows-x64.zip"
           (cd release && sha256sum "$file" > "${file%.zip}.sha256")
-          gh release create "dreams-windows-v${version}" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "extras/UNO_Basico_v1.hex" "extras/UNO-LEEME.md" "addons/Control_Privados_mIRC_v92.mrc" "docs/downloads/Control_Privados_mIRC_v92.zip" \
+          gh release create "dreams-windows-v${version}" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "extras/UNO_Basico_v1.hex" "extras/UNO-LEEME.md" "extras/UNO_Completo_v3.hex" "extras/UNO_Completo_v3-LEEME.md" "docs/downloads/UNO_Completo_v3.zip" "addons/Control_Privados_mIRC_v92.mrc" "docs/downloads/Control_Privados_mIRC_v92.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "HexDreams IRC ${version} para Windows — versión de prueba" \
             --notes-file RELEASE-NOTES.md --prerelease --latest=false

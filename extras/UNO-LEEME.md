@@ -4,7 +4,7 @@ Requiere HexDreams IRC **0.40.0-beta.28 o posterior**. El soporte de la mesa se 
 
 1. Extraé el programa y ejecutá HexDreamsIRC.exe.
 2. En **Scripts → Importar script .hex**, elegí **Extras/UNO_Basico_v1.hex**. Se activa al importarlo.
-3. Abrí **Scripts → UNO → Jugar**, o escribí `/uno`.
+3. Abrí **Juegos → UNO → Jugar**, o escribí `/uno`.
 
 Podés jugar sin conexión contra una, dos o tres computadoras. Para jugar por IRC, creá una mesa en la red elegida, invitá los nicks y esperá que acepten. Se admiten entre dos y diez jugadores, todos con el addon activo en una versión compatible. Quien crea la mesa la coordina y comienza cada ronda. Cada invitado recibe su mano; de los demás solo ve nombre, cantidad de cartas y puntuación. El anfitrión coordina las manos y no hay validación externa del reparto.
 

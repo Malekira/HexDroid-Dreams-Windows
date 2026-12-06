@@ -2,8 +2,8 @@
 ; Importar desde Scripts > Importar script .hex. Ambos jugadores necesitan este addon activo.
 ; /uno abre la mesa. Juego local contra 1-3 computadoras o mesa IRC para 2-10 jugadores.
 ; Reglas clasicas: 108 cartas, siete por jugador, sin acumular +2/+4, puntos hasta 500.
-; @menu Scripts | UNO > Jugar | uno
-; @menu Scripts | UNO > Ayuda | unoayuda
+; @menu Juegos | UNO > Jugar | uno
+; @menu Juegos | UNO > Ayuda | unoayuda
 alias uno {
  game.uno
 }

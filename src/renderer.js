@@ -109,9 +109,11 @@ async function closeConversation(id, target) {
   if(cWasActive){active=null;workspace.active=null;if(c.kind!=='server')choose(id,'*');else{$('message-input').value='';render();}}else render();
   persist().catch(() => {});
 }
-function avatarFor(id,nick,scope="users"){
+function avatarFor(id,nick,scope="users",messageAccount){
   if(config.settings.mediaEnabled===false||(scope==="messages"?config.settings.showMessageAvatars===false:config.settings.showAvatars===false))return null;
-  const n=network(id),state=n.userStates?.[fold(nick)]||{},photo=n.avatars?.[fold(nick)];
+  const n=network(id),state=n.userStates?.[fold(nick)]||{},account=state.account||messageAccount,photo=n.avatars?.[fold(nick)]||n.accountAvatars?.[fold(account||"")];
+  if(!account||['*','0'].includes(account)||(Object.hasOwn(state,'account')&&!state.account))return null;
+  if(!state.account){if(n.accountIndexRevision!==(n.avatarRevision||0)){n.accountIndexRevision=n.avatarRevision||0;n.activeAccounts=new Set(Object.values(n.userStates||{}).map(row=>row.account).filter(Boolean));}if(!n.activeAccounts?.has(account))return null;}
   if(Object.hasOwn(state.metadata||{},'avatar')||Object.hasOwn(state.metadata||{},'avatar-url'))return photo||null;
   return photo||(fold(n.nick)===fold(nick)?profile(id)?.photo:null);
 }
@@ -184,7 +186,7 @@ function syncMessageChildren(parent, children) {
 function messageRow(id, c, m, context) {
   const signature = context.key + "|" + JSON.stringify(m),
     cached = context.cache.get(m.id),
-    photo = m.event ? null : avatarFor(id, m.nick, "messages");
+    photo = m.event ? null : avatarFor(id, m.nick, "messages",m.account);
   if (cached?.signature === signature && cached.photo === photo) {
     cached.row.classList.toggle("selected", selectedMessages.has(m.id));
     return cached.row;
@@ -232,10 +234,11 @@ function messageRow(id, c, m, context) {
     const avatar = el(
         "span",
         "avatar",
-        (m.nick || "?").slice(0, 2).toUpperCase(),
+        "",
       ),
       src = photo;
     avatar.draggable=false;avatar.setAttribute("aria-hidden","true");
+    if(!src){const icon=el("img");icon.src="assets/user-silhouette.svg";icon.alt="Sin foto";icon.draggable=false;avatar.append(icon);}
     if (src) {
       const img = el("img");
       img.src = src;
@@ -517,7 +520,8 @@ function renderUsers() {
       "user-button" + (rank(user) < 999 ? " operator" : ""),
     );
     b.setAttribute("aria-label", statusPrefix(user, n) + bare);
-    const picture = el("span", "user-avatar", bare.slice(0, 2).toUpperCase());
+    const picture = el("span", "user-avatar");
+    const fallback=el("img");fallback.src="assets/user-silhouette.svg";fallback.alt="Sin foto";picture.append(fallback);
     if (photo) {
       const img = el("img");
       img.src = photo;
@@ -561,7 +565,7 @@ function renderHeader() {
   applyComposerStyle();
   const p = profile(active?.id||selectedNetworkId||config.profiles[0]?.id), n = p && network(p.id), c = selected();
   const connection = n?.state !== 'disconnected' && n?.connection || p;
-  $('conversation-title').textContent = c ? c.name === '*' ? 'Status' : c.kind==='queries'?'Comandos':c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name : 'Bienvenido a HexDreams IRC';
+  $('conversation-title').textContent = c ? c.name === '*' ? 'Status' : c.kind==='queries'?'Comandos':c.kind==='notify'?'Eventos':c.kind==='notices'?'NOTICE':c.name : 'Bienvenido a HexDreams IRC';
   $('channel-symbol').textContent = c ? c.name === '*' ? '◈' : /^[#&+!]/.test(c.name) ? '#' : '◌' : '✦';
   $('conversation-subtitle').hidden = !config.settings.showTopic || c?.kind !== 'channel' || !c.topic;
   const topicDivider=$('topic-height-resizer');if(topicDivider)topicDivider.hidden = $('conversation-subtitle').hidden;
@@ -911,7 +915,7 @@ api.onEvent(event => {
       if (event.own) n.nick = event.nick;
       for(const c of n.conversations.values())c.users=c.users.map(user=>fold(bareNick(user,n))===fold(event.old)?statusPrefix(user,n)+event.nick:user);
       if(fold(event.old)!==fold(event.nick)&&n.userStates?.[fold(event.old)]){n.userStates[fold(event.nick)]=n.userStates[fold(event.old)];delete n.userStates[fold(event.old)];}
-      if(n.avatars){delete n.avatars[fold(event.old)];delete n.avatars[fold(event.nick)];n.avatarRevision=(n.avatarRevision||0)+1;}
+      if(n.avatars){const photo=n.avatars[fold(event.old)];delete n.avatars[fold(event.old)];delete n.avatars[fold(event.nick)];if(photo&&n.userStates?.[fold(event.nick)]?.account)n.avatars[fold(event.nick)]=photo;n.avatarRevision=(n.avatarRevision||0)+1;}
       const old = n.conversations.get(fold(event.old));
       if (old && !/^[#&+!]/.test(old.name)) {
         const existing = n.conversations.get(fold(event.nick)); n.conversations.delete(fold(event.old));

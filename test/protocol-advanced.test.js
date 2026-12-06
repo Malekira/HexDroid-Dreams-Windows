@@ -373,8 +373,8 @@ test('Avatar discovery subscribes after registration and learns legacy photos th
 });
 test('Own avatar publication is gated by registration and capability, follows nick changes and can be removed',()=>{
  const c=new IrcClient({host:'localhost',port:6667,tls:false,nick:'Me',channels:[],ownAvatarTemplate:'https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png'}),wire=[];c.sendRaw=line=>wire.push(line);
- assert.equal(c.publishOwnAvatar().pending,true);c.ready=true;assert.equal(c.publishOwnAvatar().unsupported,true);c.capabilities.add('draft/metadata-2');c.publishOwnAvatar();assert.match(wire.at(-1),/^METADATA \* SET avatar :https:\/\/chat-avatars.chateagratis.net\/avatar\/Chat\/Me.png\?v=/);const count=wire.length;c.publishOwnAvatar();assert.equal(wire.length,count);
- c.receive(Buffer.from(':Me!u@h NICK :NewMe\r\n'));assert.ok(wire.at(-1).includes('/NewMe.png?v='));c.profile.publishPhoto=false;c.publishOwnAvatar(true);assert.equal(wire.at(-1),'METADATA * SET avatar');c.presence.stop();
+ assert.equal(c.publishOwnAvatar().pending,true);c.ready=true;assert.equal(c.publishOwnAvatar().unsupported,true);c.capabilities.add('draft/metadata-2');c.userStates.set('me',{account:'Me'});c.publishOwnAvatar();assert.match(wire.at(-1),/^METADATA \* SET avatar :https:\/\/chat-avatars.chateagratis.net\/avatar\/Chat\/Me.png\?v=/);const count=wire.length;c.publishOwnAvatar();assert.equal(wire.length,count);
+ c.receive(Buffer.from(':Me!u@h NICK :NewMe\r\n'));assert.ok(wire.at(-1).includes('/Me.png?v='));c.profile.publishPhoto=false;c.publishOwnAvatar(true);assert.equal(wire.at(-1),'METADATA * SET avatar');c.presence.stop();
 });
 test('IRC operator permission follows server authentication and explicit user-mode removal',()=>{const c=new IrcClient({host:'localhost',port:6667,tls:false,nick:'Me',channels:[]}),events=[];c.on('oper-state',e=>events.push(e));c.receive(Buffer.from(':s 381 Me :You are an IRC operator\r\n:Me!u@h MODE Me -o\r\n:s 221 Me +iO\r\n'));assert.deepEqual(events.map(e=>e.oper),[true,false,true]);});
 test('Styled echoes consume one pending send at a time even if the server strips IRC styles',()=>{

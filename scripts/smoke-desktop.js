@@ -34,7 +34,7 @@ async function run() {
         if(line.startsWith('ISON '))socket.write(':local 303 Dreamer :'+line.slice(5)+'\r\n');
         if(line.startsWith('USERHOST '))socket.write(':local 302 Dreamer :'+line.slice(9).split(' ').map(nick=>nick+'=+ident@host').join(' ')+'\r\n');
         if(line.startsWith('MONITOR + '))socket.write(':local 730 Dreamer :'+line.slice(10).split(',').map(nick=>nick+'!ident@host').join(',')+'\r\n');
-        if (line.startsWith('USER ')) socket.write(':local 001 Dreamer :Welcome\r\n:local 005 Dreamer MONITOR=100 TOPICLEN=300 :supported\r\nPING :desktop-test\r\n');
+        if (line.startsWith('USER ')) socket.write(':local 001 Dreamer :Welcome\r\n:local 900 Dreamer Dreamer!u@local Dreamer :logged in\r\n:local 330 Dreamer Alice Alice :logged in\r\n:local 005 Dreamer MONITOR=100 TOPICLEN=300 :supported\r\nPING :desktop-test\r\n');
         if (line === 'JOIN #dreams') socket.write(':Dreamer!u@local JOIN :#dreams\r\n:local 332 Dreamer #dreams :Topic de prueba\r\n:local 353 Dreamer = #dreams :Dreamer!u@local @Alice!ident@host\r\n:Alice!u@local PRIVMSG #dreams :Desktop IPC works\r\n');
         if (line === 'LIST') socket.write(':local 321 Dreamer Channel :Users Name\r\n:local 322 Dreamer #zeta 100 :\x0304Popular\x0f\r\n:local 322 Dreamer #alpha 3 :Small room\r\n:local 323 Dreamer :End of LIST\r\n');
         if(line==='TOPIC #dreams')socket.write(':local 332 Dreamer #dreams :Topic de prueba\r\n');
@@ -117,7 +117,7 @@ async function run() {
     await page.evaluate(()=>window.openDreamsNotify());
     await page.getByRole('textbox',{name:'Nick para Notify',exact:true}).fill('Alice');await page.locator('#notify-dialog').getByRole('button',{name:'Añadir',exact:true}).click();
     await expect(page.locator('#notify-list')).toContainText('En línea');
-    await page.getByRole('checkbox',{name:'Mostrar eventos en un privado',exact:true}).check();
+    await page.getByRole('checkbox',{name:'Mostrar eventos en Eventos',exact:true}).check();
 
     const notifyWhoisBefore=received.filter(line=>line.startsWith('WHOIS ')).length;await page.locator('#notify-list').getByRole('button',{name:'Alice',exact:true}).click();await expect(page.locator('#user-profile')).toBeVisible();await expect(page.locator('#user-profile h3')).toHaveText('Alice');expect(received.filter(line=>line.startsWith('WHOIS ')).length).toBe(notifyWhoisBefore);await page.evaluate(()=>window.openDreamsNotify());
 
@@ -130,7 +130,7 @@ async function run() {
     expect(await page.evaluate(()=>conversation(config.profiles[0].id,'*notify*').messages.some(m=>m.text.includes('Alice (ident@host) se desconectó')))).toBe(true);
 
     await page.getByRole('button',{name:'Cerrar Notify',exact:true}).click();
-    await page.getByRole('button',{name:'Registro Notify *notify*',exact:true}).click();await expect(page.locator('#conversation-title')).toHaveText('Notify');await expect(page.locator('#message-input')).toBeDisabled();await expect(page.locator('#messages')).toContainText('Alice (ident@host) se desconectó');await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
+    await page.getByRole('button',{name:'Registro Eventos *notify*',exact:true}).click();await expect(page.locator('#conversation-title')).toHaveText('Eventos');await expect(page.locator('#message-input')).toBeDisabled();await expect(page.locator('#messages')).toContainText('Alice (ident@host) se desconectó');await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
 
     await page.evaluate(()=>window.openDreamsNotify());
     await page.locator('#notify-list .notify-row').filter({hasText:'Alice'}).getByRole('button',{name:'WHOIS',exact:true}).click();
@@ -244,6 +244,7 @@ async function run() {
     await page.evaluate(async()=>{config.settings.autoAwayEnabled=true;config.settings.autoAwayMinutes=1;config.settings.autoAwayMessage='Autoaway de prueba';config.settings.autoAwayReturn=true;await persist();});
     await expect.poll(()=>received.includes('AWAY :Autoaway de prueba')).toBe(true);
     await app.evaluate(()=>{global.__testIdleSeconds=0;});
+    await page.locator('#message-input').fill('Volví del Autoaway');await page.locator('#message-input').press('Enter');
     await expect.poll(()=>received.includes('AWAY')).toBe(true);
     await page.evaluate(async()=>{config.settings.autoAwayEnabled=false;await persist();});
     if(process.platform==='win32'){
@@ -335,7 +336,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     for(const socket of sockets)socket.write(':Alice!u@host SETNAME :'+legacy+'\r\n');
     await expect.poll(()=>app.evaluate(()=>global.__photoRequests.at(-1))).toBe('https://photos.example/published.png?v=100');
     for(const socket of sockets)socket.write(':s METADATA Alice avatar *\r\n');
-    await expect(page.getByRole('button',{name:'@Alice',exact:true}).locator('img')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'@Alice',exact:true}).locator('img:not([src$="user-silhouette.svg"])')).toHaveCount(0);
     for(const socket of sockets)socket.write(':s 761 Dreamer Alice avatar * :https://photos.example/published.png?v=200\r\n');
     await expect.poll(()=>app.evaluate(()=>global.__photoRequests.includes('https://photos.example/published.png?v=200'))).toBe(true);
     await expect(page.getByRole('button',{name:'@Alice',exact:true}).locator('img')).toBeVisible();
@@ -369,7 +370,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByLabel('Mostrar miniaturas en la lista de usuarios y perfiles',{exact:true}).uncheck();
     await page.getByRole('button',{name:'Guardar configuración multimedia',exact:true}).click();
     await expect(page.locator('#settings-feedback')).toHaveText('Listo.');
-    await expect(page.locator('.user-avatar img')).toHaveCount(0);
+    await expect(page.locator('.user-avatar img:not([src$="user-silhouette.svg"])')).toHaveCount(0);
     await page.getByLabel('Mostrar miniaturas junto a los mensajes',{exact:true}).uncheck();
     await page.getByRole('button',{name:'Guardar configuración multimedia',exact:true}).click();
     await expect(page.locator('#messages .message>.avatar')).toHaveCount(0);

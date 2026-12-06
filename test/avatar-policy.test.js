@@ -9,13 +9,13 @@ test('Chat legacy GECOS decodes only a photo path from the official hosts',()=>{
  assert.equal(legacyPhoto('Nombre real normal'),null);assert.equal(normalizePhoto('file:///tmp/image.png'),null);
 });
 test('Avatar resolution prioritizes metadata, handles removal, and versions the official fallback without changing explicit metadata versions',()=>{
- const template='https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png',state={metadata:{avatar:'https://chat-avatars.chateagratis.net/published.png?v=123'},legacyPhoto:'/legacy.png',avatarVersion:3};
+ const template='https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png',state={account:'ALIce',metadata:{avatar:'https://chat-avatars.chateagratis.net/published.png?v=123'},legacyPhoto:'/legacy.png',avatarVersion:3};
  assert.equal(resolveAvatar({state,nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/published.png?v=123');
- assert.equal(resolveAvatar({state:{metadata:{avatar:''},legacyPhoto:'/legacy.png'},nick:'Alice',template}).url,null);
- assert.equal(resolveAvatar({state:{legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
- assert.equal(resolveAvatar({nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/avatar/Chat/ALIce.png?v=2');
- assert.notEqual(resolveAvatar({nick:'Alice',template,now:120000}).url,resolveAvatar({nick:'Alice',template,now:180000}).url);
- assert.equal(resolveAvatar({nick:'Alice',template,state:{metadata:{avatar:'https://unconfigured.example/photo.png'}},automatic:true}).blocked,true);
+ assert.equal(resolveAvatar({state:{account:'Alice',metadata:{avatar:''},legacyPhoto:'/legacy.png'},nick:'Alice',template}).url,null);
+ assert.equal(resolveAvatar({state:{account:'Alice',legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
+ assert.equal(resolveAvatar({state:{account:'ALIce'},nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/avatar/Chat/ALIce.png?v=2');
+ assert.notEqual(resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:120000}).url,resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:180000}).url);
+ assert.equal(resolveAvatar({nick:'Alice',template,state:{account:'Alice',metadata:{avatar:'https://unconfigured.example/photo.png'}},automatic:true}).blocked,true);
 });
 test('Web GECOS metadata is not displayed as an encoded real name; ordinary names are preserved',()=>{
  const {displayRealName}=require('../src/services/avatar-policy');

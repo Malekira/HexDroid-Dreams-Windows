@@ -12,7 +12,7 @@
   topicPanel.id = "topic-panel";
   topicPanel.setAttribute("aria-label", "Tema de la sala");
   topicPanel.append($("conversation-subtitle"));
-  heading.after(topicPanel);
+  document.querySelector(".timeline").prepend(topicPanel);if($("topic-height-resizer"))topicPanel.after($("topic-height-resizer"));
   bar.append(tools);
   tools.classList.add("network-actions");
   tools.setAttribute("aria-label", "Acciones de la red");
@@ -65,19 +65,19 @@
       b = el(
         "button",
         kind === "private" ? "conversation-name" : "tree-name",
-        c.kind === "server" ? "Status" : c.kind === "queries" ? "Comandos" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name,
+        c.kind === "server" ? "Status" : c.kind === "queries" ? "Comandos" : c.kind==='notify'?'Eventos':c.kind==='notices'?'NOTICE':c.name,
       );
     b.type = "button";
     b.setAttribute(
       "aria-label",
-      (kind === "server" ? "Status " : kind === "notices" ? "Registro NOTICE " : kind === "notify" ? "Registro Notify " : kind === "service" ? "Servicio " : kind === "private"
+      (kind === "server" ? "Status " : kind === "notices" ? "Registro NOTICE " : kind === "notify" ? "Registro Eventos " : kind === "service" ? "Servicio " : kind === "private"
         ? "Privado "
         : kind === "channel"
           ? "Sala "
           : "Consulta ") + c.name,
     );
     b.replaceChildren(
-      el("span", "tree-label", c.kind === "server" ? "Status" : c.kind === "queries" ? "Comandos" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name),
+      el("span", "tree-label", c.kind === "server" ? "Status" : c.kind === "queries" ? "Comandos" : c.kind==='notify'?'Eventos':c.kind==='notices'?'NOTICE':c.name),
     );
     row.dataset.conversationSection = DreamsConversationGroups.section(c);
     row.dataset.target = fold(c.name);

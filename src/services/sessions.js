@@ -174,7 +174,7 @@ class SessionManager extends EventEmitter {
   get(id) {
     return this.sessions.get(id)?.client;
   }
-  disconnect(id) {
+  disconnect(id, reason) {
     const s = this.sessions.get(id);
     if (!s) return;
     s.stopped = true;
@@ -182,7 +182,7 @@ class SessionManager extends EventEmitter {
     for (const t of s.timers) clearTimeout(t);
     s.timers.clear();
     s.client?.background?.clear();
-    s.client?.disconnect();
+    s.client?.disconnect(reason);
     this.emit("event", id, "status", {
       state: "disconnected",
       text: "Desconectado",

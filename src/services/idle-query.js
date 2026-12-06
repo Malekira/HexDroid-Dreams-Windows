@@ -1,0 +1,10 @@
+'use strict';
+const {fold,token}=require('../irc');
+class IdleQuery{
+ constructor(client,{timeout=10000}={}){this.client=client;this.timeout=timeout;this.pending=new Map();}
+ query(nick){token(nick,'Apodo');if(/^[#&+!]|[,*!?]/.test(nick))throw Error('Uso: /idle nick');if(!this.client.ready)throw Error('Conectate a esta red.');if(!this.client.whox)throw Error('Este servidor no anuncia WHOX para consultar idle sin WHOIS.');const key=fold(nick);if(this.pending.has(key))return{pending:true};if(this.pending.size>=30)throw Error('Hay demasiadas consultas de idle pendientes.');const timer=setTimeout(()=>this.finish(nick,null,'El servidor no facilitó el idle mediante WHOX.'),this.timeout);timer.unref();this.pending.set(key,{timer,nick});try{this.client.request('WHO '+nick+' %tnl,155','*consultas*');}catch(e){clearTimeout(timer);this.pending.delete(key);throw e;}return{pending:true};}
+ finish(nick,seconds,error=''){const row=this.pending.get(fold(nick));if(!row)return;clearTimeout(row.timer);this.pending.delete(fold(nick));const text=seconds===null?error:'Idle de '+row.nick+': '+require('../whois-time').duration(seconds)+' · WHOX';this.client.emit('idle-result',{nick:row.nick,seconds,error,source:'WHOX'});this.client.emit('server',{target:'*consultas*',code:'IDLE',text});if(seconds!==null){const old=this.client.userStates.get(fold(nick))||{},whoisTime={...old.whoisTime,idle:require('../whois-time').duration(seconds),sampledAt:new Date().toISOString(),idleSource:'WHOX'};this.client.userStates.set(fold(nick),{...old,whoisTime});this.client.emit('user-state',{nick,whoisTime});}}
+ receive(m){const p=m.params;if(m.command==='354'&&p[1]==='155'){const nick=p[2];if(this.pending.has(fold(nick))){const n=/^\d+$/.test(p[3]||'')?Number(p[3]):null;this.finish(nick,Number.isSafeInteger(n)&&n>=0?n:null,'La red no devolvió un idle válido.');}return true;}if(m.command==='401'&&this.pending.has(fold(p[1])))this.finish(p[1],null,'El usuario no está conectado.');return false;}
+ close(){for(const row of this.pending.values())clearTimeout(row.timer);this.pending.clear();}
+}
+module.exports={IdleQuery};

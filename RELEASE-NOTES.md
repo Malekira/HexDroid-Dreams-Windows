@@ -1,13 +1,13 @@
-# HexDreams IRC 0.40.0-beta.28 · Addon UNO básico
+# HexDreams IRC 0.40.0-beta.29
 
-Nuevo addon importable **Extras/UNO_Basico_v1.hex**. Se abre con `/uno` o en Scripts → UNO → Jugar. Se incluye la ayuda en el mismo submenú y en Extras/UNO-LEEME.md. El juego solo se habilita al importar y activar el addon; requiere beta.28 o posterior.
+- Fotos vinculadas exclusivamente a la cuenta autenticada. Se conservan al cambiar de nick y desaparecen al cerrar sesión. Los usuarios sin foto muestran una silueta, también en mensajes y perfiles.
+- Modos propios de sala en dos columnas, con Bajar @, Subir @ y Aplicar a la derecha, alineados con las opciones.
+- Autoaway con nick opcional y recuperación del nick anterior al volver. Los comandos no desactivan la ausencia; el retorno automático se produce al enviar un mensaje.
+- Corregidos /hop, /cycle y /rejoin mediante PART y JOIN, conservando la clave de sala. Revisados los argumentos de JOIN, PART, WHOIS, WHO, TOPIC, MODE, INVITE, KICK y otros comandos; /quit evita la reconexión automática.
+- /idle nick consulta el tiempo de inactividad mediante WHOX, si el servidor lo anuncia. Usa el campo de idle, sin realizar WHOIS ni consultar un comando literal WHOX.
+- Fondo del topic configurable por separado en Apariencia de sala. Su ancho queda limitado al área de mensajes y no cambia el título, los botones ni los usuarios.
+- Notify pasa a llamarse Eventos. Reúne entradas y salidas de Notify, coincidencias de seguimiento, cambios de nick observados, posibles clones y nicks anteriores. Conserva el historial existente.
+- Herramientas → Nicks de usuario permite consultar por nick, host, vhost o cuenta las observaciones guardadas localmente. Una coincidencia de host se indica como tal y no confirma que sea la misma persona.
+- Botones compactos en el perfil WHOIS y opciones del addon UNO en Juegos. Se incluye en Extras el addon autónomo UNO_Completo_v3.hex, con cartas, selector de color para comodines, ventana maximizable y siguiente ronda corregida.
 
-- UNO clásico de 108 cartas, siete por jugador, colores, números, Salta, Reversa, +2, Comodín y +4. Se aplican las cartas iniciales y se recicla el mazo de descartes.
-- Partidas locales sin conexión contra 1-3 computadoras o mesas IRC de 2-10 jugadores con invitación y aceptación. Todos los participantes deben tener el addon activo. El creador de la mesa coordina la partida.
-- Aviso de UNO y penalización por omitirlo; desafíos al +4 con prueba visible solo para quien desafía. No se acumulan penalizaciones como regla de la casa.
-- Rondas y puntuación clásica hasta 500 puntos, incluyendo las penalizaciones de la última carta.
-- Ventana compacta, cartas con nombre del color, controles por teclado y adaptación a paneles estrechos. Cerrar solo oculta la ventana; Terminar mesa abandona la partida.
-- Mensajes del protocolo privados y fragmentados dentro del tamaño de IRC, sin abrir privados ni pasar por el control de PV. Cada invitado recibe su mano, no las de los demás, salvo la prueba de un desafío al +4. La mesa finaliza si un jugador abandona, cambia de nick o se desconecta.
-- Los submenús declarados con `@menu Scripts | Nombre > Opción | alias` están disponibles para cualquier addon .hex. Se corrige abrir opciones de scripts sin una red activa.
-
-Incluye las correcciones de historial, restauración e interfaz de beta.27. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se mantienen la configuración y los addons existentes.
+Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan la configuración y los addons existentes. Las consultas de nicks anteriores se basan en lo observado por esta instalación, no en un registro global del servidor.

@@ -16,8 +16,8 @@ const groups = {
   ],
   notifications: [
     "systemAlerts","popupPrivates","popupMentions","popupNotices","popupNotifyOnline","popupNotifyOffline","popupNotifyNick","ignoreBotNotices","noticeBotNicks",
-    "noticeWindow","notifyPrivateLog","notifyEntries","sharedNotify","sharedNotifyNicks","notifyFilter",
-    "autoAwayEnabled",
+    "noticeWindow","eventsEnabled","notifyPrivateLog","notifyEntries","sharedNotify","sharedNotifyNicks","notifyFilter",
+    "autoAwayEnabled","autoAwayNickEnabled","autoAwayNick",
     "autoAwayMinutes",
     "autoAwayMessage",
     "autoAwayReturn",

@@ -1,6 +1,6 @@
 'use strict';
 function entry(config,id,type,data){
- if(config.settings.notifyPrivateLog!==true||data.privateOnly||data.initial||data.duplicate)return null;
+ if(config.settings.eventsEnabled===false||data.privateOnly||data.initial||data.duplicate)return null;
  const profile=config.profiles?.find(p=>p.id===id);if(!profile)return null;
  const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';
  let text;

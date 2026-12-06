@@ -403,7 +403,7 @@
             img.src = photo;
             img.alt = nick;
             picture.append(img);
-          } else picture.textContent = nick.slice(0, 2).toUpperCase();
+          } else {picture.replaceChildren();const icon=el("img");icon.src="assets/user-silhouette.svg";icon.alt="Sin foto";picture.append(icon);}
         }
         w.avatarRevision = n.avatarRevision;
       }
@@ -439,6 +439,7 @@
     const body = el("div", "mdi-body"),
       timeline = el("div", "mdi-timeline"),
       messages = el("div", "mdi-messages");
+    timeline.append(...w.mirror.childNodes);
     messages.setAttribute("role", "log");
     messages.setAttribute("aria-label", "Mensajes de " + c.name);
     const a = s.roomAppearance || {};
@@ -584,9 +585,10 @@
         const picture = el(
             "span",
             "user-avatar",
-            name.slice(0, 2).toUpperCase(),
+            "",
           ),
           source = avatarFor(w.id, name);
+        if(!source){const icon=el('img');icon.src='assets/user-silhouette.svg';icon.alt='Sin foto';picture.append(icon);}
         b.dataset.nick = name;
         b.hidden = !!c.userQuery && !fold(name).includes(fold(c.userQuery));
         b._photo = source;
@@ -672,7 +674,7 @@
         w.host.style.background =
           config.settings.roomAppearance?.windowBackground || "var(--bg)";
         w.title.textContent =
-          (c.kind === "server" ? "Status" : c.kind==='notify'?'Notify':c.kind==='notices'?'NOTICE':c.name) +
+          (c.kind === "server" ? "Status" : c.kind==='notify'?'Eventos':c.kind==='notices'?'NOTICE':c.name) +
           (c.modes ? " " + c.modes : "") +
           " · " +
           (profile(id)?.name || "");
