@@ -30,7 +30,7 @@ function executeInput(client, target, text, emit = () => {}) {
     args = split < 0 ? "" : text.slice(split + 1).trim();
   const serverRequest=(line,options)=>{
     if(require('./service-targets').isService(line.replace(/^@[^ ]+ /,'').split(' ')[0])){client.sendRaw(line,options);return;}
-    if(options!==undefined){client.sendRaw(line,options);client.commandReplies?.add(line,'*consultas*');}
+    if(options!==undefined){const who=/^WHO\s+(\S+)/i.exec(line);if(who)client.whoRequests?.add(who[1],'*consultas*');client.sendRaw(line,options);client.commandReplies?.add(line,'*consultas*');}
     else if(typeof client.request==='function')client.request(line,'*consultas*');else client.sendRaw(line);
     emit('query',{target:'*consultas*'});
   };

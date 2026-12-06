@@ -28,6 +28,9 @@ jobs:
       - name: Test metadata persistence by network and WHOIS layout
         run: node scripts/smoke-metadata-desktop.js
         timeout-minutes: 2
+      - name: Test clean Status, topic bytes and operator ban options
+        run: node scripts/smoke-status-clean-desktop.js
+        timeout-minutes: 2
       - name: Test native mSL addon
         run: node scripts/smoke-mirc-desktop.js
         timeout-minutes: 2
@@ -183,6 +186,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-metadata-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged Status, topic bytes and operator ban options
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-status-clean-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
       - uses: actions/upload-artifact@v4

@@ -3,7 +3,7 @@
 class StatusActivity{
  constructor(){this.rows=new Map();this.sequence=0;}
  record(id,type,data){
-  if(!id||!data||typeof data!=='object')return;
+  if(!id||!data||typeof data!=='object'||type==='server'&&require('../status-filters').routine(data))return;
   let message;
   if(type==='status')message={event:true,statusCategory:'connection',text:data.text};
   else if(type==='server'&&(!data.target||data.target==='*')&&!data.routinePresence)message={event:true,statusCategory:data.error?'errors':data.whois?'queries':data.code?'commands':'server',code:data.code,text:data.text,error:data.error};

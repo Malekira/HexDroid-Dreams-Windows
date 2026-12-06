@@ -8,12 +8,13 @@
  function section(name){const group=el('details','moderation-section'),summary=el('summary','',name);group.open=true;group.append(summary);body.append(group);return group;}
  function apply(group,label,fn){const row=el('div','moderation-actions'),button=el('button','mod-button','Aplicar');button.setAttribute('aria-label',label);button.onclick=()=>run(fn);row.append(button);group.append(row);return button;}
  const top=section('TOPIC'),topic=window.createDreamsTopicEditor(),tools=el('div','room-topic-tools');
+ const topicBytes=el('small','muted topic-byte-count');
  const source=el('textarea','room-topic-source'),preview=el('div','room-topic-preview realname-editor'),codeToggle=el('button','mod-button','Códigos');
  topic.setAttribute('aria-label','Topic de la sala');source.setAttribute('aria-label','Topic con códigos IRC');source.rows=2;source.spellcheck=false;source.hidden=true;
  preview.setAttribute('aria-label','Vista previa del topic');preview.setAttribute('role','region');
  const codeHelp=el('small','muted room-topic-code-help',String.raw`Color: \x0304 · fondo: \x0304,01 · negrita: \x02 · quitar formato: \x0f`);codeHelp.hidden=true;
- function refreshTopic(syncSource=true){const text=topic.value;if(syncSource)source.value=DreamsTopicCodes.encode(text);DreamsFormatting.render(preview,text);}
- top.append(topic,source,codeHelp,tools,preview);topic.oninput=()=>{dirtyTopic=true;refreshTopic();};
+ function refreshTopic(syncSource=true){const text=topic.value;if(syncSource)source.value=DreamsTopicCodes.encode(text);DreamsFormatting.render(preview,text);const bytes=new TextEncoder().encode(text).length,utf8=/^utf-?8$/i.test(snapshot?.encoding||'utf8');topicBytes.textContent=(utf8?bytes+' bytes · ':'')+'Máximo 600 bytes'+(snapshot?.topicLimit&&snapshot.topicLimit<600?' · Límite efectivo de la red: '+snapshot.topicLimit:'');topicBytes.classList.toggle('form-error',utf8&&bytes>(snapshot?.topicLimit||600));}
+ top.append(topic,source,codeHelp,tools,preview,topicBytes);topic.oninput=()=>{dirtyTopic=true;refreshTopic();};
  source.oninput=()=>{topic.value=DreamsTopicCodes.decode(source.value);dirtyTopic=true;refreshTopic(false);};
  codeToggle.setAttribute('aria-pressed','false');codeToggle.onclick=()=>{const codes=source.hidden;refreshTopic();source.hidden=!codes;codeHelp.hidden=!codes;topic.hidden=codes;codeToggle.setAttribute('aria-pressed',String(codes));for(const b of tools.querySelectorAll('.mod-square'))b.disabled=codes||topic.contentEditable!=='true';(codes?source:topic).focus();};
 

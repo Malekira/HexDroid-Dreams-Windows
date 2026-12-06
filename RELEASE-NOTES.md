@@ -1,9 +1,11 @@
-# HexDreams IRC 0.40.0-beta.31
+# HexDreams IRC 0.40.0-beta.32
 
-- Corregida la foto oscurecida de WHOIS: al llegar una imagen después de la silueta, el botón deja de estar deshabilitado y la foto recupera su opacidad normal. Si la foto deja de estar disponible, se vuelve a la silueta.
-- Se deja una sola opción Listado de salas en los menús correspondientes, eliminando las entradas redundantes Entrar a una sala y Entrar a otra sala.
-- Eventos muestra etiquetas y colores IRC por tipo: [NOTIFY] → / ← en rojo 04 para entradas/salidas, [SEGUIMIENTO] rojo 04, [CLONES] naranja 07, [CAMBIO DE NICK] verde 09 y [NICKS ANTERIORES] rosado 13. Los códigos de formato se conservan en el historial y en los logs HTML con colores.
-- [NICKS ANTERIORES] también aparece en los eventos de las salas compartidas donde está el usuario observado, en rosado 13. Se mantiene la aclaración cuando la coincidencia es de host/vhost.
-- Las sugerencias automáticas aparecen desde la tercera letra. Tab completa desde una letra y conserva el recorrido con Tab y Shift+Tab; escribir una o dos letras ya no abre la lista automáticamente.
+Se implementan únicamente los pendientes autorizados:
 
-Incluye las funciones de beta.30. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan la configuración y los addons existentes.
+- Status filtra los listados automáticos de salas, las listas de nicks/WHO/WHOX internas, los perfiles SETNAME codificados y las fechas técnicas de creación de sala/topic. Mantiene los avisos importantes, los errores y las respuestas a consultas manuales. El filtrado también se aplica al recuperar Status; los datos necesarios para salas y perfiles siguen procesándose internamente.
+- La foto de WHOIS conserva un marco cuadrado y recorte circular al cambiar el ancho. El nick usa una presentación más compacta para evitar cortes innecesarios. Se retira Ver / quitar bans de WHOIS.
+- El perfil lateral muestra Dar ban cuando tenés @ o permisos superiores en la sala compartida. Abre opciones por nick, host/vhost, ident+host o máscara personalizada, con expulsión y motivo opcionales. Usa los datos ya recibidos, sin exigir WHOIS. Los permisos y la presencia del usuario se comprueban otra vez al aplicar.
+- Nicks de usuario abre una ventana compacta con los nicks encontrados y sin fechas visibles. Ver más despliega los detalles nick por nick, con fechas, hosts y coincidencias. Las fechas siguen almacenadas.
+- El topic tiene un máximo de 600 bytes, incluidos los códigos de formato. El editor muestra el límite efectivo si el servidor admite menos. Se respetan TOPICLEN, la codificación y el tamaño de línea IRC; 600 bytes completos se pueden enviar cuando la red anuncia capacidad suficiente mediante LINELEN. No se recorta el texto silenciosamente.
+
+Incluye las correcciones anteriores. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan la configuración y los addons existentes.

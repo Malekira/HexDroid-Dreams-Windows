@@ -15,10 +15,22 @@ function remove(client,{channel:room,mode,mask,service='ChanServ'}){
  if(mode==='akick'){token(service,'Servicio');client.sendRaw('PRIVMSG '+service+' :AKICK '+room+' DEL '+mask);}
  else{if(!['b','e','I','q'].includes(mode))throw Error('Lista no válida.');client.sendRaw('MODE '+room+' -'+mode+' '+mask);}
 }
+function canBan(client,room){const own=client?.members?.get(fold(room))?.get(fold(client.nick));if(!own)return false;for(const p of own){const at=client.prefixes.indexOf(p);if(at<0)break;if('qao'.includes(client.prefixModes[at]))return true;}return false;}
+function context(client,{channel:room,nick}){if(!client?.ready)throw Error('Conectate a esta red.');channel(room);token(nick,'Apodo');if(!canBan(client,room)||!client.members.get(fold(room))?.has(fold(nick)))throw Error('Necesitás @ y un usuario presente en esta sala.');const known=client.identityCache?.rows.get(fold(nick))||client.userStates?.get(fold(nick))||{};return {nick,host:known.host||'',ident:known.ident||''};}
+function add(client,{channel:room,nick,mask,kick=false,reason=''}){
+ if(!client?.ready)throw Error('Conectate a esta red.');channel(room);token(nick,'Apodo');
+ if(!canBan(client,room))throw Error('Necesitás @ en esta sala para dar ban.');
+ if(fold(nick)===fold(client.nick)||!client.members.get(fold(room))?.has(fold(nick)))throw Error('El usuario no está en esta sala o es tu propio nick.');
+ if(typeof mask!=='string'||!mask||mask.length>400||/[\s\x00-\x1f]/.test(mask))throw Error('Máscara de ban no válida.');
+ if(typeof kick!=='boolean'||typeof reason!=='string'||/[\x00-\x1f]/.test(reason))throw Error('Motivo de expulsión no válido.');
+ const lines=['MODE '+room+' +b '+mask];if(kick)lines.push('KICK '+room+' '+nick+' :'+(reason||'Expulsado'));
+ for(const line of lines)if(require('iconv-lite').encode(line,client.profile.encoding||'utf8').length>510)throw Error('El ban o su motivo supera el límite IRC.');
+ for(const line of lines)client.sendRaw(line);return {pending:true};
+}
 function serviceReply(client,m){const pending=client.moderationService;if(!pending||pending.until<Date.now()||!['NOTICE','PRIVMSG'].includes(m.command)||fold(m.nick)!==fold(pending.service))return null;
  const text=require('../formatting').plain(m.params[1]||'');
  // Services have no standard list numeric. Keep their exact text, only recognize an explicit numbered mask.
  const match=/^\s*(\d+)\s+((?:[^\s]+![^\s]+@[^\s]+)|(?:\*?@[^\s]+))(?=\s|$)/.exec(text);
  return{channel:pending.room,mode:'akick',service:pending.service,raw:text,mask:match?.[2]||'',entry:match?.[1]||'',setter:'',timestamp:null};
 }
-module.exports={channel,canModerate,decode,request,remove,serviceReply};
+module.exports={channel,canModerate,canBan,context,add,decode,request,remove,serviceReply};

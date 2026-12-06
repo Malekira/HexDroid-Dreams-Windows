@@ -115,3 +115,22 @@ body[data-chat-window-color] :is(#topic-panel,.mdi-topic){background:var(--topic
 @container(max-width:340px){#whois-profile-dialog .user-details{grid-template-columns:minmax(0,1fr);gap:3px;}#whois-profile-dialog .user-details dd{margin-bottom:6px;}}
 #whois-profile-dialog .whois-portrait .profile-photo-button,#whois-profile-dialog .whois-portrait .profile-photo{width:144px;height:144px;}
 @container(max-width:520px){#whois-profile-dialog .whois-portrait .profile-photo-button,#whois-profile-dialog .whois-portrait .profile-photo{width:90px;height:90px;}}
+/* Keep the actual portrait box square even when a sidebar or dialog is resized. */
+#user-profile .profile-photo-button{display:block;flex:none;aspect-ratio:1;width:min(144px,100%);height:auto!important;min-height:0;padding:0!important;border-radius:50%;overflow:hidden;}
+#user-profile .profile-photo-button .profile-photo{display:block;width:100%!important;height:auto!important;aspect-ratio:1;object-fit:cover;border-radius:50%;}
+#whois-profile-dialog .whois-portrait{display:flex;flex-direction:column;align-items:center;}
+#whois-profile-dialog .whois-portrait h3{max-width:100%;font-size:14px;line-height:1.3;word-break:normal;overflow-wrap:anywhere;}
+#give-ban-dialog .form-content{display:flex;flex-direction:column;gap:10px;}
+#give-ban-dialog .form-content>button{align-self:flex-end;}
+#user-nicks-dialog{width:min(720px,94vw);height:fit-content!important;min-height:0;}
+#user-nicks-dialog .form-content{flex:none;max-height:70vh;}
+#user-nicks-dialog .tracker-controls{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px;align-items:center;margin:0;}
+#user-nicks-dialog .tracker-controls :is(input,select,button){min-height:28px;font-size:12px;padding:4px 8px;min-width:0;}
+#user-nicks-dialog .note{font-size:11px;line-height:1.4;margin:8px 0;}
+#user-nicks-dialog .user-nicks-results{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0;}
+#user-nicks-dialog .user-nick-chip{padding:3px 7px;background:var(--raised);border:1px solid var(--border);border-radius:5px;font-size:12px;}
+#user-nicks-dialog .user-nicks-row{grid-template-columns:minmax(90px,140px) minmax(0,1fr);gap:4px 10px;padding:7px 0;}
+#user-nicks-dialog .user-nicks-row>span:nth-child(3){grid-column:1/-1;overflow-wrap:anywhere;}
+#user-nicks-dialog .user-nicks-details[hidden]{display:none;}
+#user-nicks-dialog .form-content>button{align-self:flex-end;font-size:12px;padding:4px 9px;min-height:26px;}
+@media(max-width:500px){#user-nicks-dialog .tracker-controls{grid-template-columns:minmax(0,1fr) auto;}#user-nicks-dialog .tracker-controls select{grid-column:1/-1;}}

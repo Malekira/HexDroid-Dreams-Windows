@@ -63,8 +63,15 @@
       return m.statusCategory;
     return "server";
   }
+  function routine(m){
+    if(m.error||m.critical||m.explicitReply||m.statusCategory==='queries'||m.target&&m.target!=='*')return false;
+    if(m.routineWho||m.routinePresence)return true;
+    const code=String(m.code||'').toUpperCase();
+    return ['321','322','323','329','333','352','354','315','353','366','SETNAME'].includes(code);
+  }
   function visible(m, filters = {}) {
     if(m.critical===true)return true;
+    if(routine(m))return false;
     const key = category(m),
       group = Object.keys(groups).find((g) =>
         Object.hasOwn(groups[g].items, key),
@@ -78,6 +85,7 @@
     return count?'No hay mensajes visibles. Revisá los filtros de Status.':'Conecta esta red para ver su actividad.';
   }
   return {
+    routine,
     emptyText,
     groups,
     keys: [...new Set([...Object.keys(groups), ...keys])],

@@ -106,6 +106,17 @@
     for(const c of rooms){const option=el('option','',c.name);option.value=c.name;select.append(option);}if(active?.id===id&&selected()?.kind==='channel')select.value=selected().name;
     label.append(select);body.append(label,feedback);const send=button('Invitar',async()=>{send.disabled=true;try{await call('user.invite',{network:id,nick,channel:select.value});dialog.close();dialog.remove();notify('Invitación enviada a '+nick+'.');}catch(error){feedback.textContent=error.message;}finally{send.disabled=false;}},body);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
   }
+  async function openGiveBan(id,room,nick,details){
+    const known=await call('bans.context',{network:id,channel:room,nick});
+    const state=network(id).userStates?.[fold(nick)]||{},host=known.host||state.host||details.host,ident=known.ident||state.ident||details.ident;
+    const {dialog,body}=floating('give-ban-dialog','Dar ban · '+nick,true),type=el('select'),mask=el('input'),kick=el('input'),reason=el('input'),feedback=el('p','note');
+    body.append(el('p','',room));type.setAttribute('aria-label','Tipo de ban');mask.setAttribute('aria-label','Máscara de ban');reason.setAttribute('aria-label','Motivo de expulsión');kick.type='checkbox';
+    const choices=[['nick','Nick',nick+'!*@*'],...(host?[['host','Host / vhost','*!*@'+host]]:[]),...(host&&ident?[['ident','Ident y host','*!'+ident+'@'+host]]:[]),['custom','Máscara personalizada','']];
+    for(const [value,label]of choices){const option=el('option','',label);option.value=value;type.append(option);}type.onchange=()=>{mask.value=choices.find(row=>row[0]===type.value)[2];mask.readOnly=type.value!=='custom';};type.onchange();
+    const label=el('label','','Expulsar también al usuario');label.prepend(kick);reason.placeholder='Motivo de expulsión';reason.disabled=true;kick.onchange=()=>reason.disabled=!kick.checked;
+    body.append(type,mask,label,reason,feedback);const send=button('Aplicar ban',async()=>{send.disabled=true;try{await call('bans.add',{network:id,channel:room,nick,mask:mask.value.trim(),kick:kick.checked,reason:reason.value});dialog.close();notify('Petición de ban enviada a '+room+'.');}catch(e){feedback.textContent=e.message;}finally{send.disabled=false;}},body);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+  }
   function showProfile() {
     if (!viewing) return;
     const { id, nick, details } = viewing;
@@ -272,7 +283,8 @@
       userPanel.append(controls);
     }
     const room=DreamsProfileModeration.roomFor(network(id),nick,selected()?.kind==='channel'&&active?.id===id?selected().name:'');
-    if(room){const ban=button('Ver / quitar bans',()=>window.openDreamsBans?.(id,room,nick,details),userPanel);ban.classList.add('profile-moderation');}
+    if(room&&!viewing.floating){const ban=button('Ver / quitar bans',()=>window.openDreamsBans?.(id,room,nick,details),userPanel);ban.classList.add('profile-moderation');}
+    if(room&&!viewing.floating&&!own){const n=network(id),member=network(id).conversations.get(fold(room))?.users?.find(u=>fold(bareNick(u,n))===fold(n.nick))||'',prefixes=n.prefixes||'~&@%+',modes=n.prefixModes||'qaohv';let op=false;for(const p of member){const at=prefixes.indexOf(p);if(at<0)break;if('qao'.includes(modes[at]))op=true;}if(op){const give=button('Dar ban',()=>openGiveBan(id,room,nick,details),userPanel);give.classList.add('profile-moderation');}}
     if(viewing.floating){
       const summary=el('div','whois-summary'),portrait=el('div','whois-portrait'),information=el('div','whois-information');
       portrait.append(userPanel.querySelector('h3'),photo);
@@ -945,7 +957,7 @@
   if (api.advanced)
     api.onEvent((event) => {
       if(event.type==='user-state'&&viewing?.floating&&viewing.id===event.id&&fold(viewing.nick)===fold(event.nick))showProfile();
-      if(event.type==='users'&&viewing&&viewing.id===event.id&&fold(viewing.nick)===fold(network(event.id).nick)){viewing.operatorKey=null;showProfile();}
+      if(event.type==='users'&&viewing&&viewing.id===event.id){viewing.operatorKey=null;showProfile();}
       if(event.type==="status"&&event.state==="disconnected"&&viewing?.id===event.id)closeProfile();
       if (event.type === "certificate" && !event.trusted)
         showCertificate(event);

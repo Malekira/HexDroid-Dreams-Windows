@@ -394,7 +394,7 @@ class Runtime {
         code: data.code || "",
         whois: String(data.whois === true),
       });
-      if (r.halted || data.routinePresence || data.routineWho) return;
+      if (r.halted || data.routinePresence || data.routineWho || require("../status-filters").routine(data)) return;
       data = { ...data, text: r.text };
       this.writeTextLog(id,{...data,target:data.target||"*",nick:"Servidor",event:true});
       if(data.target==='*consultas*'&&this.getConfig().settings.queryHistoryEnabled!==false)guardHistoryWrite(this,id,()=>{this.history.append(id,{...data,target:'*consultas*',nick:'Servidor'});this.history.prune(this.getConfig().settings.historyDays);});
@@ -812,6 +812,8 @@ class Runtime {
       case 'room.settings.modes':return this.roomSettings.modes(id,data.channel,data.text);
       case 'room.settings.preferences':return this.roomSettings.preferences(id,data.channel,data.preferences);
       case 'bans.list':require('./moderation').request(client,data.channel,data.mode||'b',data.service||'ChanServ');return{ok:true,canRemove:require('./moderation').canModerate(client,data.channel)};
+      case 'bans.context':return require('./moderation').context(client,data);
+      case 'bans.add':return require('./moderation').add(client,data);
       case 'bans.remove':require('./moderation').remove(client,data);return{ok:true};
       case 'user.invite': {if(!client?.ready)throw Error('Conectate a esta red.');require('../irc').token(data.nick,'Apodo');require('./room-settings').channel(data.channel);if(!client.joined.has(require('../irc').fold(data.channel)))throw Error('Entrá en esta sala antes de invitar.');client.sendRaw('INVITE '+data.nick+' '+data.channel);return{ok:true};}
       case 'user.idle':return client?.idleQuery.query(data.nick);

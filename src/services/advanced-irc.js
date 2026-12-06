@@ -475,9 +475,12 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         statusCommand &&
         /^[A-Za-z][A-Za-z0-9]* /i.test(command) &&
         !/^(?:PRIVMSG|NOTICE|TAGMSG)\b/i.test(command);
-      const commandLimit = longStatusCommand ? 65534 : 510;
+      const topicMatch=/^TOPIC [^ ]+ :([\s\S]*)$/i.exec(command);
+      if(topicMatch&&iconv.encode(topicMatch[1],this.profile.encoding).length>600)throw Error('El topic supera el límite de 600 bytes.');
+      const topicFrameLimit=topicMatch?Math.max(510,(this.lineLength||512)-2):510;
+      const commandLimit = topicMatch ? topicFrameLimit : longStatusCommand ? 65534 : 510;
       if (
-        b.length > (longStatusCommand ? 65534 : tagEnd > 0 ? 8190 : 510) ||
+        b.length > (topicMatch ? topicFrameLimit : longStatusCommand ? 65534 : tagEnd > 0 ? 8190 : 510) ||
         tagEnd > 4096 ||
         iconv.encode(command, this.profile.encoding).length > commandLimit
       )
@@ -621,7 +624,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if(this.startupPending&&["403","405","471","473","474","475","476","477","489"].includes(c))this.emit("startup-room-failed",{target:p[1]});
       const ownNickChange = c === "NICK" && fold(m.nick) === fold(this.nick);
       const routinePresence=this.presence.handle(m);
-      if(['353','366','761'].includes(c)){const target=this.commandReplies.reply(m);if(target)super.emit('server',{target,code:c,text:p.slice(1).join(' '),time:m.tags.time});}
+      if(['331','332','324','353','366','761'].includes(c)){const target=this.commandReplies.reply(m);if(target)super.emit('server',{target,code:c,text:p.slice(1).join(' '),time:m.tags.time});}
       if(["463","464","465","466"].includes(c)){this.fail(p.slice(1).join(" ")||"El servidor rechazó la conexión ("+c+").",c);return;}
       if(c==="NOTICE"&&!(m.prefix||"").includes("!")&&/\b(?:[zgk]-?line[ds]?|bann?ed|closing link|connection (?:denied|refused))\b/i.test(p.at(-1)||""))this.reportConnectionError(p.at(-1),{code:c,fatal:false});
       if(!this.ready&&/^[45]\d\d$/.test(c)&&c!=="422")this.reportConnectionError(p.slice(1).join(" "),{code:c,fatal:false});
@@ -722,6 +725,8 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             this.realNameLimit = Number(value);
           if(name==='CHANMODES'&&value.split(',').length===4)this.channelModeGroups=value.split(',');
           if (name === "WHOX") this.whox = true;
+          if(name==='LINELEN'&&/^\d+$/.test(value)&&Number(value)>=512&&Number(value)<=8192)this.lineLength=Number(value);
+          if(name==='-LINELEN')delete this.lineLength;
           if(name==='-TOPICLEN')delete this.topicLength;
           if(name==='TOPICLEN'&&/^\d+$/.test(value)&&Number(value)>0&&Number(value)<=65535)this.topicLength=Number(value);
           if (["ICON", "DRAFT/ICON"].includes(name)) this.networkIcon = value;
