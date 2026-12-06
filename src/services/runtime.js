@@ -807,9 +807,14 @@ class Runtime {
       case 'user.invite': {if(!client?.ready)throw Error('Conectate a esta red.');require('../irc').token(data.nick,'Apodo');require('./room-settings').channel(data.channel);if(!client.joined.has(require('../irc').fold(data.channel)))throw Error('Entrá en esta sala antes de invitar.');client.sendRaw('INVITE '+data.nick+' '+data.channel);return{ok:true};}
       case 'user.idle':return client?.idleQuery.query(data.nick);
       case 'user.nicks':if(!this.getConfig().profiles.some(p=>p.id===id))throw Error('Elegí una red guardada.');await this.nickHistory.importJournal();return this.nickHistory.query(id,data.query);
+      case 'metadata.get':return require('./profile-metadata').snapshot(this,id);
+      case 'metadata.public':return require('./profile-metadata').updatePublic(this,id,data);
+      case 'metadata.profile':return require('./profile-metadata').update(this,id,data);
+      case 'metadata.list':return require('./profile-metadata').command(client);
+      case 'metadata.set':return require('./profile-metadata').updateEntries(this,id,{[data.key]:data.remove===true?'':data.value});
       case 'user.cached':return client?.userStates.get(require('../irc').fold(data.nick))?.whoisTime||{};
       case 'user.whois':
-        if(!client?.ready)throw new Error('Conecta esta red.');require('../irc').token(data.nick,'Apodo');client.request('WHOIS '+data.nick+' '+data.nick,'*consultas*');return{ok:true};
+        if(!client?.ready)throw new Error('Conecta esta red.');require('../irc').token(data.nick,'Apodo');client.request('WHOIS '+data.nick+' '+data.nick,'*consultas*');if(client.capabilities?.has('draft/metadata-2'))client.background?.add('metadata-user:'+require('../irc').fold(data.nick),()=>client.sendRaw('METADATA '+data.nick+' LIST'));return{ok:true};
       case 'rooms.list':
         if(!client?.ready)throw new Error('Conecta esta red.');client.sendRaw('LIST');return{ok:true};
       case 'photo.load':{

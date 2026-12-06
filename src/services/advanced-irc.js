@@ -94,14 +94,15 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     accountState(nick,account){
       nick=String(nick||'').split('!')[0];if(!nick)return;account=typeof account==='string'&&!['*','0'].includes(account)?account:'';
       const key=fold(nick),old=this.userStates.get(key)||{};if(old.account===account)return;
-      const next={...old,account,avatarVersion:++this.avatarSequence};if(old.account&&old.account!==account){next.metadata={...old.metadata};delete next.metadata.avatar;delete next.metadata['avatar-url'];next.legacyPhoto=null;}
-      this.userStates.set(key,next);this.emit('user-state',{nick,...next});if(fold(nick)===fold(this.nick)&&this.ready)try{this.publishOwnAvatar(true);}catch(e){this.emit('problem',e.message);}
+      const next={...old,account,avatarVersion:++this.avatarSequence};if(old.account&&old.account!==account){next.profileMetadata=null;next.metadata={...old.metadata};delete next.metadata.avatar;delete next.metadata['avatar-url'];next.legacyPhoto=null;}
+      this.userStates.set(key,next);this.emit('user-state',{nick,...next});if(fold(nick)===fold(this.nick)&&this.ready)try{this.publishOwnAvatar(true);this.publishPublicMetadata(true);}catch(e){this.emit('problem',e.message);}
     }
     learnPhoto(nick, realName) {
       const photo = require("./avatar-policy").legacyPhoto(realName);
-      this.updateAvatar(nick, { legacyPhoto: photo });
+      this.updateAvatar(nick, { legacyPhoto: photo, profileMetadata:require('./profile-metadata').decode(realName) });
     }
     publishOwnAvatar(force = false) {
+      if(['avatar','avatar-url'].some(key=>Object.hasOwn(this.profile.publicMetadata||{},key)))return {managed:true};
       if (!this.ready) return { pending: true };
       if (this.profile.publishPhoto && !this.ownAvatarTemplate)
         return { missing: true };
@@ -131,11 +132,19 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.emit("avatar-publish", { state: "sent", url });
       return { ok: true, url };
     }
+    publishPublicMetadata(force=false){
+      if(!this.ready||!this.capabilities.has('draft/metadata-2'))return;
+      const values=require('./profile-metadata').publicFields(this.profile.publicMetadata||{}),signature=this.nick+JSON.stringify(values);
+      if(!force&&this.lastPublicMetadata===signature)return;
+      for(const [key,value]of Object.entries(values))this.sendRaw('METADATA * SET '+key+(value?' :'+value:''));
+      this.lastPublicMetadata=signature;
+    }
     syncAvatars() {
       if (!this.capabilities.has("draft/metadata-2"))
         this.avatarSubscribed = false;
       if (!this.ready || !this.capabilities.has("draft/metadata-2")) return;
       try {
+        if(Object.keys(this.profile.publicMetadata||{}).length)this.background.add("profile-metadata-publish",()=>this.publishPublicMetadata());
         this.background.add("avatar-publish",()=>this.publishOwnAvatar());
       } catch (e) {
         this.emit("problem", e.message);
@@ -678,7 +687,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           params: p.slice(2),
           raw: p.slice(1).join(" "),
           ...(c === "311" || c === "314"
-            ? { realName: require("./avatar-policy").displayRealName(p[5]) }
+            ? { realName: require("./avatar-policy").displayRealName(p[5]),profileMetadata:require("./profile-metadata").decode(p[5]) }
             : {}),
           whowas: this.pendingWhowas.has(fold(p[1]||'')),
           complete: c === "318" || c === '369' || c === '406',
@@ -747,14 +756,15 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             ...old,
             metadata: { ...old.metadata, [key]: value },
           });
-          this.emit("user-state", { nick, key, value });
+          this.emit("user-state", { nick, key, value, metadata:{[key]:value} });
         }
         return;
       }
       if (c === "METADATA") {
-        const key = p[1];
-        if (key === "avatar" || key === "avatar-url")
-          this.updateAvatar(p[0], { metadata: { [key]: p[3] || "" } });
+        const nick=p[0]==='*'?this.nick:p[0],key=p[1];if(!nick||!key)return;
+        const value=p[3]||'';
+        if(key==='avatar'||key==='avatar-url')this.updateAvatar(nick,{metadata:{[key]:value}});
+        else {const old=this.userStates.get(fold(nick))||{};this.userStates.set(fold(nick),{...old,metadata:{...old.metadata,[key]:value}});this.emit('user-state',{nick,key,value,metadata:{[key]:value}});}
         return;
       }
       if (c === "JOIN" && p.length >= 3) this.learnPhoto(m.nick, p[2]);
@@ -772,7 +782,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           /\+[^-]*r/.test(p[1] || ""))
       )
         try {
-          this.publishOwnAvatar(true);
+          this.publishOwnAvatar(true);this.publishPublicMetadata(true);
         } catch (e) {
           this.emit("problem", e.message);
         }

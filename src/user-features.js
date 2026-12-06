@@ -109,8 +109,9 @@
   function showProfile() {
     if (!viewing) return;
     const { id, nick, details } = viewing;
+    const fullOpen=userPanel.querySelector(".whois-full")?.open||false;
     userPanel.replaceChildren();
-    button("← Usuarios", closeProfile, userPanel);
+    if(!viewing.floating)button("← Usuarios", closeProfile, userPanel);
     userPanel.append(el("h3", "", nick));
     const photo = el("button", "profile-photo-button"),
       img = el("img", "profile-photo"),
@@ -135,11 +136,13 @@
           "El servidor entregó caracteres incompletos en el nombre real. Vuelve a guardar la identidad y reconectar; el límite del servidor puede cortar emojis o formato.",
         ),
       );
-    const list = el("dl", "user-details");
+    const list = el("dl", "user-details"),state=network(id).userStates?.[fold(nick)]||{},webData=details.profileMetadata||state.profileMetadata||{},publicData=state.metadata||{};
+    const photoFields={};for(const [key,label]of [['location','Ubicación'],['sex','Sexo'],['age','Edad']])if(webData[key]&&webData[key]!=='#')photoFields[label]=webData[key];for(const [key,label]of [['status','Estado'],['bio','Biografía']])if(publicData[key])photoFields[label]=publicData[key];
+    for(const [label,text]of Object.entries(photoFields)){const dt=el('dt','',label),dd=el('dd');DreamsFormatting.render(dd,text);list.append(dt,dd);}
     for (const [key, label] of Object.entries({
       realName: "Nombre real",
       idle: "Inactividad (idle)",
-      ...(details.connectedAt?{connectedAt:"Conectado desde",connectedFor:"Tiempo conectado (al consultar)"}:{}),
+      ...(details.connectedAt?{connectedAt:"Conectado desde",connectedFor:"Tiempo conectado"}:{}),
       ident: "Ident",
       host: "Host",
       server: "Servidor",
@@ -198,6 +201,7 @@
     button(
       "Mencionar",
       () => {
+        if(viewing?.floating)closeProfile();
         const input = $("message-input");
         input.value += (input.value ? " " : "") + nick + ": ";
         input.dispatchEvent(new Event("input"));
@@ -249,14 +253,15 @@
     );
     button("WHOIS", () => window.openDreamsWhois(id, nick), userPanel);
     const actions = el("div", "profile-action-buttons");
-    const profileButtons=[...userPanel.children].filter(n=>n.tagName==='BUTTON'&&n!==userPanel.firstElementChild&&!n.classList.contains('profile-photo-button'));
-    for(const index of [3,4,0,1,5,2])if(profileButtons[index])actions.append(profileButtons[index]);
+    const profileButtons=[...userPanel.children].filter(n=>n.tagName==='BUTTON'&&(viewing.floating||n!==userPanel.firstElementChild)&&!n.classList.contains('profile-photo-button'));
+    for(const index of [3,4,0,1,5,2])if(profileButtons[index]&&!(viewing.floating&&index===5))actions.append(profileButtons[index]);
+    if(viewing.floating)profileButtons[5]?.remove();
     profileButtons[1]?.setAttribute('aria-pressed',String(ignored));profileButtons[2]?.setAttribute('aria-pressed',String(muted));profileButtons[4]?.setAttribute('aria-pressed',String(NotifyPolicy.entries(config).some(r=>r.list===id&&fold(r.nick)===fold(nick))));
     userPanel.append(actions);
     const invite=button('Invitar',()=>openInvite(id,nick),actions);invite.classList.add('profile-invite');invite.disabled=own||network(id).state!=='connected'||![...network(id).conversations.values()].some(c=>c.kind==='channel'&&c.joined);
     if (viewing.floating) {
       userPanel.append(list);
-      if(details.lines?.length){const full=el('details','whois-full'),head=el('summary','','Respuesta WHOIS completa'),text=el('pre');head.title='Todos los datos enviados por el servidor';text.textContent=details.lines.join('\n');full.append(head,text);userPanel.append(full);}
+      if(details.lines?.length){const full=el('details','whois-full'),head=el('summary','','WHOIS completo'),text=el('pre');head.title='Todos los datos enviados por el servidor';text.textContent=details.lines.join('\n');full.open=fullOpen;full.append(head,text);userPanel.append(full);}
     } else if(details.idle){userPanel.append(el('p','muted','Inactividad: '+details.idle),el('small','muted','Dato de la última consulta WHOIS'+(details.sampledAt?' · '+new Date(details.sampledAt).toLocaleTimeString():'')));}
     const ownRoom=own&&active?.id===id&&selected()?.kind==='channel'?selected().name:null;
     if(ownRoom&&window.canDreamsManageRoom?.(id,ownRoom)){
@@ -268,6 +273,15 @@
     }
     const room=DreamsProfileModeration.roomFor(network(id),nick,selected()?.kind==='channel'&&active?.id===id?selected().name:'');
     if(room){const ban=button('Ver / quitar bans',()=>window.openDreamsBans?.(id,room,nick,details),userPanel);ban.classList.add('profile-moderation');}
+    if(viewing.floating){
+      const summary=el('div','whois-summary'),portrait=el('div','whois-portrait'),information=el('div','whois-information');
+      portrait.append(userPanel.querySelector('h3'),photo);
+      for(const note of [...userPanel.children].filter(node=>node.tagName==='P'))information.append(note);
+      information.append(list);summary.append(portrait,information);userPanel.prepend(summary);
+      const full=userPanel.querySelector('.whois-full');if(full)summary.after(full);
+      if(full)full.after(actions);else summary.after(actions);
+    }
+
 
   }
   window.refreshDreamsUserPhoto = () => {
@@ -925,6 +939,7 @@
   }
   if (api.advanced)
     api.onEvent((event) => {
+      if(event.type==='user-state'&&viewing?.floating&&viewing.id===event.id&&fold(viewing.nick)===fold(event.nick))showProfile();
       if(event.type==='users'&&viewing&&viewing.id===event.id&&fold(viewing.nick)===fold(network(event.id).nick)){viewing.operatorKey=null;showProfile();}
       if(event.type==="status"&&event.state==="disconnected"&&viewing?.id===event.id)closeProfile();
       if (event.type === "certificate" && !event.trusted)
@@ -945,6 +960,7 @@
               ident: p[0],
               host: p[1],
               realName: event.realName ?? p[3],
+              profileMetadata:event.profileMetadata,
             });
             break;
           case "312":

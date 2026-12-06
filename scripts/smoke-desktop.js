@@ -136,7 +136,7 @@ async function run() {
     await page.locator('#notify-list .notify-row').filter({hasText:'Alice'}).getByRole('button',{name:'WHOIS',exact:true}).click();
     await expect(page.locator('#whois-profile-dialog')).toContainText('Alice Test');
     await expect(page.locator('#whois-profile-dialog')).toContainText('0 h 2 min 5 s');
-    await expect(page.locator('#whois-profile-dialog')).toContainText('Conectado desde');await expect(page.locator('#whois-profile-dialog')).toContainText('Tiempo conectado (al consultar)');
+    await expect(page.locator('#whois-profile-dialog')).toContainText('Conectado desde');await expect(page.locator('#whois-profile-dialog')).toContainText('Tiempo conectado');
     await page.locator('#whois-profile-dialog .dialog-header').getByRole('button',{name:'Cerrar',exact:true}).click();
 
 

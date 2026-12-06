@@ -77,6 +77,7 @@ function validateProfile(p) {
     channels: [...new Set(p.channels)],
     username,
     realName,
+    ...(p.publicMetadata?{publicMetadata:require("./profile-metadata").publicFields(p.publicMetadata)}:{}),
     photo:
       typeof p.photo === "string" &&
       p.photo.length <= 200000 &&
