@@ -159,7 +159,6 @@
       entries = (config.settings.favoriteRooms || [])
         .filter((r) => r.network === id)
         .sort((a, b) => a.name.localeCompare(b.name));
-    action("Entrar a otra sala…", () => openJoin());
     action("Listado de salas", () => {
       openJoin();
       if ($("join-dialog").open)

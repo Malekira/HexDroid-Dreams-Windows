@@ -1,9 +1,9 @@
-# HexDreams IRC 0.40.0-beta.30
+# HexDreams IRC 0.40.0-beta.31
 
-- Herramientas → Metadatos permite editar los datos del perfil web (ubicación, sexo, edad y foto), el nombre real y la URL de foto de la cuenta, además de consultar, editar y quitar claves IRC METADATA propias.
-- Campos específicos Estado y Biografía, publicados como status y bio. Todos los metadatos, incluidas las claves personalizadas, se guardan por red y se vuelven a publicar al conectar cuando el servidor admite METADATA. Las redes conservan valores independientes; también se pueden preparar cambios estando desconectado.
-- Las respuestas del servidor confirman los cambios de claves. Si la red no admite SETNAME, el nombre real del perfil se publica al reconectar. Se validan los límites IRC sin cortar los datos silenciosamente.
-- Nueva ventana WHOIS: foto a la izquierda y datos a la derecha, con Estado y Biografía cuando se reciben; debajo aparece WHOIS completo. Los seis botones principales van en una fila y pasan a más filas al reducir el ancho. Se elimina la acción WHOIS dentro de esa misma ventana y la etiqueta queda como Tiempo conectado.
-- Se mantiene la política de fotos de beta.29: solo cuentas autenticadas, conservación al cambiar de nick y silueta cuando no hay una foto disponible.
+- Corregida la foto oscurecida de WHOIS: al llegar una imagen después de la silueta, el botón deja de estar deshabilitado y la foto recupera su opacidad normal. Si la foto deja de estar disponible, se vuelve a la silueta.
+- Se deja una sola opción Listado de salas en los menús correspondientes, eliminando las entradas redundantes Entrar a una sala y Entrar a otra sala.
+- Eventos muestra etiquetas y colores IRC por tipo: [NOTIFY] → / ← en rojo 04 para entradas/salidas, [SEGUIMIENTO] rojo 04, [CLONES] naranja 07, [CAMBIO DE NICK] verde 09 y [NICKS ANTERIORES] rosado 13. Los códigos de formato se conservan en el historial y en los logs HTML con colores.
+- [NICKS ANTERIORES] también aparece en los eventos de las salas compartidas donde está el usuario observado, en rosado 13. Se mantiene la aclaración cuando la coincidencia es de host/vhost.
+- Las sugerencias automáticas aparecen desde la tercera letra. Tab completa desde una letra y conserva el recorrido con Tab y Shift+Tab; escribir una o dos letras ya no abre la lista automáticamente.
 
-Incluye las funciones y correcciones de beta.29. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan la configuración y los addons existentes.
+Incluye las funciones de beta.30. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan la configuración y los addons existentes.

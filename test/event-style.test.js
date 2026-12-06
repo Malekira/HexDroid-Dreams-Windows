@@ -1,0 +1,3 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{format}=require('../src/services/event-style');
+test('Eventos persist the five requested IRC colors and distinct Notify directions',()=>{for(const [category,code,label]of [['notify','04','NOTIFY'],['tracking','04','SEGUIMIENTO'],['clones','07','CLONES'],['nick','09','CAMBIO DE NICK'],['nick-history','13','NICKS ANTERIORES']])assert.equal(format({category,text:'Alice'}),'\x03'+code+'['+label+'] Alice\x0f');assert.match(format({category:'notify',online:true,text:'Alice'}),/\[NOTIFY\] → Alice/);assert.match(format({category:'notify',online:false,text:'Alice'}),/\[NOTIFY\] ← Alice/);});

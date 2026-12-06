@@ -167,7 +167,7 @@
       return;
     }
     const t = DreamsCompletion.token(input.value, input.selectionStart);
-    if (!t.word) {
+    if ([...t.word.replace(/^[/#&]/, "")].length < 3) {
       hide();
       return;
     }
@@ -233,6 +233,7 @@
             t.command || cycle.state?.candidates[0]?.startsWith("/")
               ? DreamsCompletion.matches([...baseCommands, ...commands].map((c) => c.name), "")
               : nickValues();
+        if(!cycle.state&&!t.word.replace(/^[/#&]/,""))return;
         const r = cycle.next(
           input.value,
           input.selectionStart,

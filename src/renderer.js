@@ -908,7 +908,7 @@ api.onEvent(event => {
       if (event.own && event.action === 'join') choose(id,event.target,false);
       break;
     }
-    case 'room-event':addMessage(id,event.target,{event:true,text:event.text,eventType:'sanction',activity:config.settings.highlightEvents!==false});break;
+    case 'room-event':addMessage(id,event.target,{event:true,text:event.text,eventType:event.eventType||'sanction',activity:config.settings.highlightEvents!==false});break;
     case 'clones': addMessage(id,event.target,{event:true,eventType:'clones',nicks:event.nicks,host:event.host,activity:config.settings.showClones!==false&&config.settings.highlightEvents!==false,text:'Posibles clones (mismo host): '+event.nicks.join(', ')});break;
     case 'nick': {
       for(const c of n.conversations.values())if(c.kind==='channel'&&((event.targets||[]).some(t=>fold(t)===fold(c.name))||c.users.some(u=>[fold(event.old),fold(event.nick)].includes(fold(bareNick(u,n))))))addMessage(id,c.name,{event:true,eventType:'nick',oldNick:event.old,nick:event.nick,own:event.own,activity:config.settings.highlightEvents!==false,text:event.old+' → '+event.nick+' cambió de nick'});

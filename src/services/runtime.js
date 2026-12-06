@@ -282,7 +282,16 @@ class Runtime {
       const name=type==='nick'?'NICK':type==='channel'&&data.action==='part'?data.action.toUpperCase():null;
       if(name)this.mirc.event(name,{network:id,buffer:data.target||'*',chan:data.target||'',nick:data.old||data.nick||'',newnick:data.nick||'',host:data.host||'',ident:data.ident||'',text:data.reason||''},name==='PART'?String(data.reason||'').split(/\s+/):[data.nick||'']).catch(e=>this.emit(id,'problem',{text:'Addon mIRC: '+e.message}));
     }
-    if(type==='identity-observation'){try{const previous=this.nickHistory?.observe(id,data)||[];if(previous.length)Runtime.prototype.recordEvent.call(this,id,{nick:data.next||data.nick,text:(data.next||data.nick)+' entró antes como: '+[...new Set(previous.map(row=>row.nick))].slice(0,30).join(', ')+' · Coincidencia de host/vhost, no identidad confirmada.',category:'nick-history'});}catch(e){this.emit(id,'problem',{text:'Nicks de usuario: '+e.message});}this.identityTracker?.observe(id,{...data,server:this.sessions?.get?.(id)?.profile.host||this.getConfig().profiles?.find(p=>p.id===id)?.host||''});return;}
+    if(type==='identity-observation'){
+      try{const previous=this.nickHistory?.observe(id,data)||[];if(previous.length){
+        const item={nick:data.next||data.nick,text:(data.next||data.nick)+' entró antes como: '+[...new Set(previous.map(row=>row.nick))].slice(0,30).join(', ')+' · Coincidencia de host/vhost, no identidad confirmada.',category:'nick-history'};
+        Runtime.prototype.recordEvent.call(this,id,item);
+        const client=this.sessions?.get?.(id),rooms=new Set();if(data.channel&&client?.joined?.has(require('../irc').fold(data.channel)))rooms.add(client.joined.get(require('../irc').fold(data.channel)));
+        for(const [channel,members]of client?.members||[])if(members.has(require('../irc').fold(data.next||data.nick)))rooms.add(client.joined?.get(channel)||channel);
+        for(const target of rooms)await Runtime.prototype.receive.call(this,id,'room-event',{target,text:require('./event-style').format(item),eventType:'nick-history',nick:item.nick});
+      }}catch(e){this.emit(id,'problem',{text:'Nicks de usuario: '+e.message});}
+      this.identityTracker?.observe(id,{...data,server:this.sessions?.get?.(id)?.profile.host||this.getConfig().profiles?.find(p=>p.id===id)?.host||''});return;
+    }
     if(type==='status'&&data.state==='disconnected'){this.identityTracker?.disconnect(id);this.nickHistory?.disconnect(id);}
     if(type==='server'&&data.target==='*rastreo*')return;
     if (type === "protocol") {
@@ -437,7 +446,7 @@ class Runtime {
   }
   recordEvent(id,data){
     if(this.getConfig().settings.eventsEnabled===false)return;this.eventKeys||=new Map();const key=id+'|'+(data.eventKey||'');if(data.eventKey&&Date.now()-(this.eventKeys.get(key)||0)<3000)return;if(data.eventKey)this.eventKeys.set(key,Date.now());if(this.eventKeys.size>1000)this.eventKeys.delete(this.eventKeys.keys().next().value);
-    const entry={...data,target:'*notify*',nick:data.nick||'Eventos',event:true,eventType:'notify',activity:true,time:data.time||new Date().toISOString()};
+    const entry={...data,text:require('./event-style').format(data),target:'*notify*',nick:data.nick||'Eventos',event:true,eventType:'notify',activity:true,time:data.time||new Date().toISOString()};
     this.writeTextLog?.(id,entry);if(this.history&&this.getConfig().settings.historyEnabled)guardHistoryWrite(this,id,()=>this.history.append(id,entry));this.emit(id,'notify-log',entry);
   }
   recordWatch(id,data){const entry={...data,key:require('node:crypto').randomUUID(),network:id,time:data.time||new Date().toISOString(),read:false};this.watchNotificationLog ||= [];this.watchNotificationLog.push(entry);if(this.watchNotificationLog.length>500)this.watchNotificationLog.shift();this.emit(id,'watch-notification-entry',{entry});if(this.getConfig&&data.kind!=='notify')Runtime.prototype.recordEvent.call(this,id,{nick:data.nick,text:data.text,category:data.kind,time:data.time});}

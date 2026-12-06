@@ -201,7 +201,7 @@ async function run() {
     await page.getByRole('button', { name: 'Cerrar nodo #dreams', exact: true }).click();
     await expect(page.getByRole('button',{name:'Sala #dreams',exact:true})).toHaveCount(0);
     await expect.poll(() => received.some(line => line.startsWith('PART #dreams'))).toBe(true);
-    await page.getByRole('button',{name:'Salas',exact:true}).click();await page.getByRole('menuitem',{name:'Entrar a otra sala…',exact:true}).click();
+    await page.getByRole('button',{name:'Salas',exact:true}).click();await page.getByRole('menuitem',{name:'Listado de salas',exact:true}).click();
     await page.locator('#join-channel').fill('#dreams'); await page.locator('#join-form button[type=submit]').click();
     await expect(page.locator('#messages .message-text').last()).toHaveText('Desktop IPC works');await expect(page.locator('#messages')).toContainText('first line');await expect(page.locator('#messages .message-text').filter({hasText:/^Desktop IPC works$/})).toHaveCount(2);
     await page.locator('#message-input').fill('borrador de foco');await page.evaluate(()=>document.activeElement.blur());await page.locator('.mdi-active .mdi-title').click();await expect(page.locator('#message-input')).toBeFocused();await expect(page.locator('#message-input')).toHaveValue('borrador de foco');await page.locator('#message-input').fill('');
@@ -381,7 +381,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await expect(page.locator('#settings-feedback')).toHaveText('Listo.');
     await page.locator('#settings-dialog .dialog-header button').click();
     console.log('Prueba Electron: listado y apariencia de salas');
-    await page.getByRole('button',{name:'Salas',exact:true}).click();await page.getByRole('menuitem',{name:'Entrar a otra sala…',exact:true}).click();
+    await page.getByRole('button',{name:'Salas',exact:true}).click();await page.getByRole('menuitem',{name:'Listado de salas',exact:true}).click();
     await expect(page.locator('.room-result>button').first()).toHaveText('#zeta · 100');
     await page.getByLabel('Orden de salas',{exact:true}).selectOption('name');
     await expect(page.locator('.room-result>button').first()).toHaveText('#alpha · 3');

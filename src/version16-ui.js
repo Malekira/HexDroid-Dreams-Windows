@@ -371,7 +371,6 @@
     action("Nueva red", "add-network"),
     action("Administrar redes", "networks"),
     el("hr"),
-    action("Entrar a una sala", "join"),
     favorites,
     action("Listado de salas", null, () => {
       openJoin();

@@ -288,6 +288,7 @@
     if (!viewing) return;
     const src = photoSource(viewing.id, viewing.nick),
       b = userPanel.querySelector(".profile-photo-button");
+    if(b)b.disabled=!src;
     if (src && b) {
       let img = b.querySelector("img");
       if (!img) {
@@ -295,7 +296,11 @@
         img.alt = "Foto de " + viewing.nick;
         b.replaceChildren(img);
       }
+      img.alt="Foto de "+viewing.nick;
       if (img.getAttribute("src") !== src) img.src = src;
+    } else if (b) {
+      const img=b.querySelector("img");
+      if(img){img.src="assets/user-silhouette.svg";img.alt="Sin foto";}
     }
   };
   window.openDreamsUser = (id, nick, options = {}) => {
