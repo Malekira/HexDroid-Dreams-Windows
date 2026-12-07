@@ -523,7 +523,11 @@ class Runtime {
     }}catch{}
   }
   scriptCommands(){return [...new Map([...this.mirc.completions(),...this.scripts.completions()].map(c=>[c.name.toLowerCase(),c])).values()];}
-  async send({ id, target, text }) {
+  async send(payload){
+    const release=this.sessions?.get?.(payload.id)?.background?.holdInput?.();
+    try{return await Runtime.prototype.sendInput.call(this,payload);}finally{release?.();}
+  }
+  async sendInput({ id, target, text }) {
     const game=/^\/tateti(?: +([^\s]+))? *$/i.exec(text);if(game)return this.games.open('builtin-tictactoe',id,game[1]||'');
     if(String(target).startsWith('*addon-'))throw Error('Ventana local de solo lectura.');
     if(target==='*notify*'||target==='*notices*')throw new Error('Esta es una ventana local de solo lectura.');
@@ -1464,12 +1468,16 @@ class Runtime {
       case 'avatars.sync':{
         this.avatarCache.clear();const s=this.getConfig().settings;
         for(const session of this.sessions.sessions.values()){const c=session.client;if(!c)continue;c.avatarDiscovery=s.mediaEnabled!==false&&s.autoAvatars===true&&(s.showAvatars!==false||s.showMessageAvatars!==false);if(!c.ready||!c.avatarDiscovery)continue;c.avatarSubscribed=false;c.syncAvatars();for(const channel of c.joined.values())c.refreshWho(channel);}return{ok:true};}
+      case 'input.activity':client?.background?.activity();return{ok:true};
       case 'avatar.load':{
         require('../irc').token(data.nick,'Apodo');
         const settings=this.getConfig().settings;if(settings.mediaEnabled===false||(settings.showAvatars===false&&settings.showMessageAvatars===false)||!settings.autoAvatars)return{disabled:true};
         const now=Date.now(),resolved=this.resolvePhoto(id,data.nick,{automatic:true,now});if(!resolved.url)return{empty:true,blocked:resolved.blocked};
         const key=id+'|'+resolved.version+'|'+resolved.url,saved=this.avatarCache.get(key);if(saved&&now-saved.time<60000)return{image:saved.image};
+        if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
         const response=await this.web.request(resolved.url,{domains:[new URL(resolved.url).hostname],maxBytes:2097152});if(response.status!==200)throw new Error('Foto no encontrada (HTTP '+response.status+').');if(!imageMime(response.body))throw new Error('La URL de foto no devolvió una imagen compatible.');
+        await new Promise(resolve=>setImmediate(resolve));
+        if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
         const current=this.resolvePhoto(id,data.nick,{automatic:true,now});if(current.client!==resolved.client||current.version!==resolved.version||current.url!==resolved.url)return{stale:true};
         const picture=this.electron.nativeImage.createFromBuffer(response.body);if(picture.isEmpty())throw new Error('No se pudo decodificar la foto.');const size=picture.getSize();if(size.width*size.height>32000000)throw new Error('Foto demasiado grande.');const image=picture.resize({width:Math.max(1,Math.round(size.width*Math.min(96/size.width,96/size.height))),height:Math.max(1,Math.round(size.height*Math.min(96/size.width,96/size.height))),quality:'good'}).toDataURL();if(this.avatarCache.size>=64)this.avatarCache.delete(this.avatarCache.keys().next().value);this.avatarCache.set(key,{image,time:now});return{image};}
       case "avatar.preview":return this.action('photo.load',{network:id,nick:data.nick});

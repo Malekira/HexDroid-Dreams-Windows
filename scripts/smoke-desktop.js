@@ -326,7 +326,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.locator('#settings-dialog .dialog-header button').click();
     await expect(page.locator('#users-panel')).toBeVisible();
     await expect(page.getByRole('button',{name:'@Alice',exact:true}).locator('img')).toBeVisible();
-    expect(await page.getByRole('button',{name:'@Alice',exact:true}).locator('img').evaluate(img=>img.naturalWidth/img.naturalHeight)).toBe(2);
+    await expect.poll(()=>page.getByRole('button',{name:'@Alice',exact:true}).locator('img').evaluate(img=>img.naturalWidth/img.naturalHeight),{timeout:10000}).toBe(2);
     console.log('Prueba Electron: fotos del chat mediante GECOS y METADATA');
     const legacy=Buffer.from('#|female|42|/legacy/Alice.png').toString('base64');
     for(const socket of sockets)socket.write(':Alice!u@host SETNAME :'+legacy+'\r\n');

@@ -95,7 +95,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       nick=String(nick||'').split('!')[0];if(!nick)return;account=typeof account==='string'&&!['*','0'].includes(account)?account:'';
       const key=fold(nick),old=this.userStates.get(key)||{};if(old.account===account)return;
       const next={...old,account,avatarVersion:++this.avatarSequence};if(old.account&&old.account!==account){next.profileMetadata=null;next.metadata={...old.metadata};delete next.metadata.avatar;delete next.metadata['avatar-url'];next.legacyPhoto=null;}
-      this.userStates.set(key,next);this.emit('user-state',{nick,...next});if(fold(nick)===fold(this.nick)&&this.ready)try{this.publishOwnAvatar(true);this.publishPublicMetadata(true);}catch(e){this.emit('problem',e.message);}
+      this.userStates.set(key,next);this.emit('user-state',{nick,...next});if(fold(nick)===fold(this.nick)&&this.ready)try{this.background.add("avatar-publish",()=>this.publishOwnAvatar(true));if(Object.keys(this.profile.publicMetadata||{}).length)this.background.add("profile-metadata-publish",()=>this.publishPublicMetadata(true));}catch(e){this.emit('problem',e.message);}
     }
     learnPhoto(nick, realName) {
       const photo = require("./avatar-policy").legacyPhoto(realName);
@@ -787,7 +787,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           /\+[^-]*r/.test(p[1] || ""))
       )
         try {
-          this.publishOwnAvatar(true);this.publishPublicMetadata(true);
+          this.background.add("avatar-publish",()=>this.publishOwnAvatar(true));if(Object.keys(this.profile.publicMetadata||{}).length)this.background.add("profile-metadata-publish",()=>this.publishPublicMetadata(true));
         } catch (e) {
           this.emit("problem", e.message);
         }
@@ -996,8 +996,10 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         }
         return;
       }
-      if (c === "JOIN" && fold(m.nick) === fold(this.nick))
+      if (c === "JOIN" && fold(m.nick) === fold(this.nick)){
+        this.background.activity();
         this.joined.set(fold(p[0]), p[0]);
+      }
       if (
         c === "001" &&
         this.profile.bouncerNetwork &&
@@ -1069,7 +1071,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         }
         if (ownNickChange)
           try {
-            this.publishOwnAvatar();
+            this.background.add("avatar-publish",()=>this.publishOwnAvatar());
           } catch (e) {
             this.emit("problem", e.message);
           }

@@ -1,11 +1,8 @@
-# HexDreams IRC 0.40.0-beta.32
+# HexDreams IRC 0.40.0-beta.33
 
-Se implementan únicamente los pendientes autorizados:
-
-- Status filtra los listados automáticos de salas, las listas de nicks/WHO/WHOX internas, los perfiles SETNAME codificados y las fechas técnicas de creación de sala/topic. Mantiene los avisos importantes, los errores y las respuestas a consultas manuales. El filtrado también se aplica al recuperar Status; los datos necesarios para salas y perfiles siguen procesándose internamente.
-- La foto de WHOIS conserva un marco cuadrado y recorte circular al cambiar el ancho. El nick usa una presentación más compacta para evitar cortes innecesarios. Se retira Ver / quitar bans de WHOIS.
-- El perfil lateral muestra Dar ban cuando tenés @ o permisos superiores en la sala compartida. Abre opciones por nick, host/vhost, ident+host o máscara personalizada, con expulsión y motivo opcionales. Usa los datos ya recibidos, sin exigir WHOIS. Los permisos y la presencia del usuario se comprueban otra vez al aplicar.
-- Nicks de usuario abre una ventana compacta con los nicks encontrados y sin fechas visibles. Ver más despliega los detalles nick por nick, con fechas, hosts y coincidencias. Las fechas siguen almacenadas.
-- El topic tiene un máximo de 600 bytes, incluidos los códigos de formato. El editor muestra el límite efectivo si el servidor admite menos. Se respetan TOPICLEN, la codificación y el tamaño de línea IRC; 600 bytes completos se pueden enviar cuando la red anuncia capacidad suficiente mediante LINELEN. No se recorta el texto silenciosamente.
+- El envío de mensajes tiene prioridad sobre Notify y la carga automática de fotos al entrar a una sala. La prioridad se renueva también al entrar en otras salas después del login.
+- Las consultas automáticas esperan mientras escribís o se procesa un envío, incluidos los filtros de scripts y el cifrado. Se conservan esos controles; la prioridad se libera también si el mensaje se rechaza o falla.
+- Las fotos automáticas se aplazan durante ese intervalo y se reintentan después. Una descarga lenta no bloquea el envío de mensajes y una respuesta de foto que llega durante un envío cede antes de decodificarse. Las imágenes en caché siguen disponibles.
+- La cola automática también cede si el socket tiene datos pendientes. Notify y las fotos vuelven a trabajar cuando termina la actividad de entrada, sin esperar indefinidamente al resto de consultas automáticas.
 
 Incluye las correcciones anteriores. Extraer todo el ZIP y ejecutar HexDreamsIRC.exe. Se conservan la configuración y los addons existentes.
