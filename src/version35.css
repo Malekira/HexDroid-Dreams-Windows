@@ -32,5 +32,6 @@ dialog.irc-color-picker.floating-window .dialog-header{flex:0 0 100%;}
 .desktop-compact #conversation-subtitle,.mdi-topic .mdi-topic-text{min-height:17px;box-sizing:border-box;}
 @media(max-width:440px){#metadata-dialog .metadata-profile{grid-template-columns:85px minmax(0,1fr);gap:6px 8px;}}
 dialog.irc-color-picker.floating-window[open]{width:434px;min-width:200px;min-height:0;}
-#metadata-dialog{height:auto;}
+#metadata-dialog{height:fit-content;}
 dialog.floating-window .dialog-header>button:last-child{flex:0 0 26px!important;width:26px!important;height:26px!important;min-height:26px!important;padding:0!important;font-size:0!important;line-height:1!important;overflow:hidden;}
+#metadata-dialog>.form-content{flex:0 1 auto;}
