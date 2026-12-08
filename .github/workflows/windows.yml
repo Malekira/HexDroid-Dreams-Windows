@@ -34,6 +34,9 @@ jobs:
       - name: Test message priority over Notify and slow photos
         run: node scripts/smoke-message-priority-desktop.js
         timeout-minutes: 2
+      - name: Test topic copy paste without byte inflation
+        run: node scripts/smoke-topic-roundtrip-desktop.js
+        timeout-minutes: 2
       - name: Test native mSL addon
         run: node scripts/smoke-mirc-desktop.js
         timeout-minutes: 2
@@ -203,6 +206,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-message-priority-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged topic copy paste without byte inflation
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-topic-roundtrip-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
       - uses: actions/upload-artifact@v4

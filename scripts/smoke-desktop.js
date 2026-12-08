@@ -595,10 +595,10 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     const roomPanel=page.locator('#room-settings-dialog');await expect(roomPanel.getByRole('checkbox',{name:'Solo mensajes de miembros',exact:true})).toBeChecked();
     await roomPanel.getByRole('textbox',{name:'Topic de la sala',exact:true}).evaluate(n=>{n.select();const data=new DataTransfer();data.setData('text/plain','\x02\x0313,01Topic 🌸\x02\x0f');n.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));});
     await expect(roomPanel.locator('.room-topic-editor')).toHaveText('Topic 🌸');await roomPanel.getByRole('button',{name:'Aplicar topic',exact:true}).click();
-    await expect.poll(()=>received.includes('TOPIC #dreams :\x02\x0313,01Topic 🌸\x0f')).toBe(true);await expect(page.locator('#conversation-subtitle')).toHaveText('Topic 🌸');
+    await expect.poll(()=>received.includes('TOPIC #dreams :\x02\x0313,01Topic 🌸\x02\x0f')).toBe(true);await expect(page.locator('#conversation-subtitle')).toHaveText('Topic 🌸');
     await roomPanel.getByRole('button',{name:'Códigos',exact:true}).click();
     const topicCodes=roomPanel.getByRole('textbox',{name:'Topic con códigos IRC',exact:true});
-    await expect(topicCodes).toHaveValue('\\x02\\x0313,01Topic 🌸\\x0f');
+    await expect(topicCodes).toHaveValue('\\x02\\x0313,01Topic 🌸\\x02\\x0f');
     await topicCodes.fill('\\x0309Topic numérico\\x0f');await expect(roomPanel.locator('.room-topic-preview')).toHaveText('Topic numérico');
     await roomPanel.getByRole('button',{name:'Aplicar topic',exact:true}).click();await expect.poll(()=>received.includes('TOPIC #dreams :\x0309Topic numérico\x0f')).toBe(true);
     await roomPanel.getByRole('button',{name:'Códigos',exact:true}).click();

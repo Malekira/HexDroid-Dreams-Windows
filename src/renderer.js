@@ -572,6 +572,7 @@ function renderHeader() {
   $('channel-modes').hidden = !c?.modes; $('channel-modes').textContent = c?.modes || '';
   $('server-button').disabled = !p;
   DreamsFormatting.render($('conversation-subtitle'), c ? c.kind==='queries'?'Resultados de consultas al servidor · Historial':c.topic || (c.name === '*' ? `${connection.host}:${connection.port} · ${connection.tls ? 'TLS' : 'Sin TLS'}` : /^[#&+!]/.test(c.name) ? p.name + ' · Sala IRC' : p.name + ' · Mensaje privado') : 'Un lugar para todas tus conversaciones.');
+  $('conversation-subtitle').dataset.ircTopic=c?.kind==='channel'?c.topic||'':'';
   $('connection-button').disabled = !p;
   $('connection-button').textContent = n?.state === 'connected' ? 'Desconectar' : n?.state === 'connecting' ? 'Cancelar' : 'Conectar';
   $('join-button').disabled = n?.state !== 'connected';

@@ -420,6 +420,7 @@
       const topic = el("section", "topic-panel mdi-topic"),
         text = el("p", "mdi-topic-text");
       DreamsFormatting.render(text, c.topic);
+      text.dataset.ircTopic=c.topic||'';
       if (Number.isFinite(s.topicHeight))
         text.style.height = s.topicHeight + "px";
       topic.append(text);
