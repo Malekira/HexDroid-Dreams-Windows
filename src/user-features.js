@@ -148,7 +148,7 @@
         ),
       );
     const list = el("dl", "user-details"),state=network(id).userStates?.[fold(nick)]||{},webData=details.profileMetadata||state.profileMetadata||{},publicData=state.metadata||{};
-    const photoFields={};for(const [key,label]of [['location','Ubicación'],['sex','Sexo'],['age','Edad']])if(webData[key]&&webData[key]!=='#')photoFields[label]=webData[key];for(const [key,label]of [['status','Estado'],['bio','Biografía']])if(publicData[key])photoFields[label]=publicData[key];
+    const photoFields={};for(const [key,label]of [['location','Ubicación'],['sex','Sexo'],['age','Edad']])if(webData[key]&&webData[key]!=='#')photoFields[label]=webData[key];for(const [key,label]of [['status','Estado'],['bio','Biografía']])if(publicData[key]||key==='status')photoFields[label]=publicData[key]||'No facilitado';
     for(const [label,text]of Object.entries(photoFields)){const dt=el('dt','',label),dd=el('dd');DreamsFormatting.render(dd,text);list.append(dt,dd);}
     for (const [key, label] of Object.entries({
       realName: "Nombre real",

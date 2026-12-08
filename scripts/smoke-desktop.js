@@ -113,7 +113,7 @@ async function run() {
     await expect.poll(()=>page.locator('#messages').evaluate(n=>n.clientHeight)).toBeGreaterThan(beforeHidden);
     await page.getByRole('button',{name:'Mostrar topic',exact:true}).click();
     await page.getByRole('separator',{name:'Altura del topic',exact:true}).focus();await page.keyboard.press('Home');
-    await expect(page.locator('#conversation-subtitle')).toHaveCSS('height','32px');
+    await expect(page.locator('#conversation-subtitle')).toHaveCSS('height','17px');
     await page.evaluate(()=>window.openDreamsNotify());
     await page.getByRole('textbox',{name:'Nick para Notify',exact:true}).fill('Alice');await page.locator('#notify-dialog').getByRole('button',{name:'Añadir',exact:true}).click();
     await expect(page.locator('#notify-list')).toContainText('En línea');
@@ -323,7 +323,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByLabel('URL común de fotos (usa {nick} o {nickLower})',{exact:true}).fill('https://photos.example/{nickLower}.png');
     await page.getByRole('button',{name:'Guardar configuración multimedia',exact:true}).click();
     await expect(page.locator('#settings-feedback')).toHaveText('Listo.');
-    await page.locator('#settings-dialog .dialog-header button').click();
+    await page.locator('#settings-dialog .dialog-header button:last-child').click();
     await expect(page.locator('#users-panel')).toBeVisible();
     await expect(page.getByRole('button',{name:'@Alice',exact:true}).locator('img')).toBeVisible();
     await expect.poll(()=>page.getByRole('button',{name:'@Alice',exact:true}).locator('img').evaluate(img=>img.naturalWidth/img.naturalHeight),{timeout:10000}).toBe(2);
@@ -379,7 +379,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByLabel('Mostrar miniaturas en la lista de usuarios y perfiles',{exact:true}).check();
     await page.getByRole('button',{name:'Guardar configuración multimedia',exact:true}).click();
     await expect(page.locator('#settings-feedback')).toHaveText('Listo.');
-    await page.locator('#settings-dialog .dialog-header button').click();
+    await page.locator('#settings-dialog .dialog-header button:last-child').click();
     console.log('Prueba Electron: listado y apariencia de salas');
     await page.getByRole('button',{name:'Salas',exact:true}).click();await page.getByRole('menuitem',{name:'Listado de salas',exact:true}).click();
     await expect(page.locator('.room-result>button').first()).toHaveText('#zeta · 100');
@@ -416,7 +416,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     const editSize=await page.locator('#network-dialog').boundingBox(),viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));expect(editSize.x).toBeGreaterThanOrEqual(0);expect(editSize.y).toBeGreaterThanOrEqual(0);expect(editSize.x+editSize.width).toBeLessThanOrEqual(viewport.width);expect(editSize.y+editSize.height).toBeLessThanOrEqual(viewport.height);await expect(page.locator('#network-dialog .network-card')).toHaveCount(4);
     await page.locator('#network-form').getByRole('button',{name:'Guardar',exact:true}).click();
     const identity=await page.evaluate(async()=>{const c=await window.dreams.load();return c.profiles[0];});expect(identity.username).toBe('desktop_ident');expect(identity.realName).toBe('Desktop Real Name');expect(identity.photo).toMatch(/^data:image\/png;base64,/);const storedCommands=await page.evaluate(async id=>(await window.dreams.advanced('network.commands.get',{network:id})).commands,identity.id);expect(storedCommands).toEqual(['/nick Dreamer']);
-    await page.locator('#settings-dialog .dialog-header button').click();
+    await page.locator('#settings-dialog .dialog-header button:last-child').click();
     await page.locator('#message-input').fill('\x0398,16visible extended color\x0f');await page.locator('#message-input').press('Enter');
     await expect(page.locator('#messages .message-text span').filter({hasText:'visible extended color'})).toHaveCSS('color','rgb(255, 255, 255)');
     await expect(page.locator('#messages .message-text span').filter({hasText:'visible extended color'})).toHaveCSS('background-color','rgb(71, 0, 0)');
@@ -430,7 +430,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByLabel('Recargar últimas filas de PV',{exact:true}).fill('10');
     await page.getByRole('button',{name:'Guardar preferencias',exact:true}).click();
     await expect(page.locator('#settings-feedback')).toHaveText('Listo.');
-    await page.locator('.advanced-dialog .dialog-header button').click();
+    await page.locator('.advanced-dialog .dialog-header button:last-child').click();
     await page.locator('#message-input').fill('persisted SQLite desktop message');
     await page.locator('#message-input').press('Enter');
     await expect.poll(async()=>await page.evaluate(async()=>{const rows=await window.dreams.advanced('history.search',{text:'persisted SQLite desktop message'});return Array.isArray(rows)&&rows.some(m=>m.text==='persisted SQLite desktop message');})).toBe(true);
@@ -450,14 +450,14 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await page.getByLabel('Fondo de conversación',{exact:true}).fill('#123456');
     await page.getByRole('button',{name:'Guardar colores del entorno',exact:true}).click();
     await expect(page.locator('html')).toHaveCSS('--bg','#123456');
-    await page.locator('.advanced-dialog .dialog-header button').click();
+    await page.locator('.advanced-dialog .dialog-header button:last-child').click();
     await expect(page.locator('.menubar .tools-menu>summary')).toHaveText('Herramientas');
-    await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Tema',{exact:true}).selectOption('dark');await page.getByRole('button',{name:'Aplicar',exact:true}).click();await page.locator('#settings-dialog .dialog-header button').click();
+    await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Tema',{exact:true}).selectOption('dark');await page.getByRole('button',{name:'Aplicar',exact:true}).click();await page.locator('#settings-dialog .dialog-header button:last-child').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-    await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Tema',{exact:true}).selectOption('light');await page.getByRole('button',{name:'Aplicar',exact:true}).click();await page.locator('#settings-dialog .dialog-header button').click();
+    await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Tema',{exact:true}).selectOption('light');await page.getByRole('button',{name:'Aplicar',exact:true}).click();await page.locator('#settings-dialog .dialog-header button:last-child').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme','light');
     await expect(page.locator('html')).toHaveCSS('--bg','#f5f6fa');
-    await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Fondo de conversación',{exact:true}).fill('#123456');await page.getByRole('button',{name:'Guardar colores del entorno',exact:true}).click();await page.locator('#settings-dialog .dialog-header button').click();
+    await page.getByRole('button',{name:'Abrir configuración',exact:true}).click();await page.getByRole('button',{name:'Colores del entorno',exact:true}).click();await page.getByLabel('Fondo de conversación',{exact:true}).fill('#123456');await page.getByRole('button',{name:'Guardar colores del entorno',exact:true}).click();await page.locator('#settings-dialog .dialog-header button:last-child').click();
     const dataPath = await app.evaluate(({ app }) => app.getPath('userData'));
     expect(path.resolve(dataPath)).toBe(path.resolve(profileDirectory));
     // Ensure all queued preference writes have reached the actual main process.
@@ -503,7 +503,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     await expect.poll(()=>fs.existsSync(backupFile)).toBe(true);
     const records=require('node:zlib').gunzipSync(fs.readFileSync(backupFile)).toString('utf8').trim().split('\n').map(line=>JSON.parse(line));const backup={history:records.filter(r=>r.type==='message').map(r=>r.message)};expect(backup.history.some(m=>m.text==='persisted SQLite desktop message')).toBe(true);expect(backup.history.some(m=>m.target==='*consultas*')).toBe(true);
     await page.locator('#selective-backup-dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
-    await page.locator('#settings-dialog .dialog-header button').click();
+    await page.locator('#settings-dialog .dialog-header button:last-child').click();
     await page.evaluate(async()=>{config.settings.customColors.bg='#654321';await persist();});
     await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});dialog.showMessageBox=async()=>({response:1});},backupFile);
     await page.evaluate(()=>window.openDreamsBackup('import'));const restorePanel=page.locator('#selective-backup-dialog');await restorePanel.getByRole('button',{name:'Importar',exact:true}).click();await expect(restorePanel).toContainText('Restauración completada');

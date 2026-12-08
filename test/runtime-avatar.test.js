@@ -132,3 +132,12 @@ test("Saving photo publication updates the active client and the profile used fo
   assert.equal(session.profile.publishPhoto, true);
   assert.equal(client.profile.publishPhoto, true);
 });
+
+test('Automatic portraits retain source detail and never upscale small images',async()=>{
+ for(const [width,height,expected] of [[1024,512,[512,256]],[80,40,[80,40]]]){
+  const f=fixture();let resize;
+  f.client.userStates.set('alice',{account:'Alice'});
+  f.context.electron.nativeImage.createFromBuffer=()=>({isEmpty:()=>false,getSize:()=>({width,height}),resize:options=>{resize=options;return{toDataURL:()=> 'data:image/png;base64,fixture'};}});
+  await f.load();assert.deepEqual([resize.width,resize.height],expected);assert.equal(resize.quality,'best');
+ }
+});

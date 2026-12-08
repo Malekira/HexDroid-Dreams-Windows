@@ -1,0 +1,36 @@
+/* Compact network-scoped metadata editor. */
+#metadata-dialog{width:600px;min-height:0;}
+#metadata-dialog>.form-content{padding:12px 16px;overflow:auto;min-height:0;}
+.metadata-network{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+#metadata-dialog .metadata-network label{display:flex;flex-direction:row;align-items:center;margin:0;}
+.metadata-network select{max-width:220px;padding:4px 8px;}
+.metadata-network .note{margin:0;font-size:11px;}
+.metadata-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:12px 0 8px;padding-bottom:6px;}
+.metadata-tabs [aria-selected=true]{background:var(--raised);border-color:var(--accent);}
+#metadata-dialog .metadata-profile{display:grid;grid-template-columns:110px minmax(0,1fr);gap:7px 12px;align-items:center;}
+#metadata-dialog .metadata-profile>label{display:contents;font-size:12px;}
+#metadata-dialog .metadata-profile input:not([type=checkbox]),#metadata-dialog textarea{padding:5px 8px;font-size:12px;min-height:28px;}
+#metadata-dialog textarea{min-height:54px;}
+.metadata-web,.metadata-profile>.metadata-actions{grid-column:1/-1;}
+.metadata-web{border-top:1px solid var(--border);padding-top:8px;margin-top:3px;font-size:12px;}
+.metadata-web summary{cursor:pointer;color:var(--muted);}
+#metadata-dialog .metadata-irc{border:0;margin:0;padding:0;}
+#metadata-dialog .metadata-heading h3{font-size:13px;margin:5px 0;}
+#metadata-dialog .metadata-heading{gap:8px;}
+#metadata-dialog .metadata-irc .note{font-size:11px;line-height:1.4;margin:6px 0;}
+#metadata-dialog .metadata-row{font-size:12px;padding:5px 0;}
+#metadata-dialog>.form-content>p.note:empty{display:none;}
+/* All floating dialogs share window controls and a genuine resize grip. */
+dialog.floating-window[open]{resize:both!important;overflow:auto!important;min-width:min(280px,96vw);min-height:110px;box-sizing:border-box;max-width:calc(100vw - 12px);max-height:calc(100vh - 80px);}
+dialog.floating-window .dialog-header{position:sticky;top:0;z-index:10;background:var(--surface);padding:8px 12px;gap:5px;min-height:34px;box-sizing:border-box;cursor:move;}
+dialog.floating-window .dialog-header h2{font-size:15px;margin:0;flex:1;}
+dialog.floating-window .dialog-header>.floating-control{display:grid;place-items:center;flex:0 0 26px;width:26px!important;height:26px!important;min-height:26px!important;padding:0!important;font:17px/1 'Segoe UI',sans-serif!important;margin:0!important;}
+dialog.floating-window.floating-maximized[open]{position:fixed!important;inset:6px!important;margin:0!important;transform:none!important;width:calc(100vw - 12px)!important;height:calc(100vh - 12px)!important;max-width:none!important;max-height:none!important;resize:none!important;}
+#floating-window-dock{position:fixed;bottom:28px;left:8px;display:flex;gap:5px;flex-wrap:wrap;z-index:9999;max-width:calc(100vw - 16px);}
+#floating-window-dock button{padding:5px 10px;font-size:12px;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+dialog.irc-color-picker.floating-window .dialog-header{flex:0 0 100%;}
+.desktop-compact #conversation-subtitle,.mdi-topic .mdi-topic-text{min-height:17px;box-sizing:border-box;}
+@media(max-width:440px){#metadata-dialog .metadata-profile{grid-template-columns:85px minmax(0,1fr);gap:6px 8px;}}
+dialog.irc-color-picker.floating-window[open]{width:434px;min-width:200px;min-height:0;}
+#metadata-dialog{height:auto;}
+dialog.floating-window .dialog-header>button:last-child{flex:0 0 26px!important;width:26px!important;height:26px!important;min-height:26px!important;padding:0!important;font-size:0!important;line-height:1!important;overflow:hidden;}

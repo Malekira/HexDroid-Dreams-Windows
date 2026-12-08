@@ -22,7 +22,7 @@
   divider.setAttribute("role", "separator");
   divider.setAttribute("aria-label", "Altura del topic");
   divider.setAttribute("aria-orientation", "horizontal");
-  divider.setAttribute("aria-valuemin", "32");
+  divider.setAttribute("aria-valuemin", "17");
   divider.setAttribute("aria-valuemax", "320");
   (topic.closest(".topic-panel")||topic).after(divider);
   function topicSettings() {
@@ -44,7 +44,7 @@
       String(
         Number.isFinite(config.settings.topicHeight)
           ? config.settings.topicHeight
-          : Math.round(topic.getBoundingClientRect().height) || 32,
+          : Math.round(topic.getBoundingClientRect().height) || 17,
       ),
     );
   }
@@ -70,7 +70,7 @@
     if (!dragging) return;
     config.settings.topicHeight = Math.round(
       Math.max(
-        32,
+        17,
         Math.min(320, event.clientY - topic.getBoundingClientRect().top),
       ),
     );
@@ -96,11 +96,11 @@
       config.settings.topicHeight ?? topic.getBoundingClientRect().height;
     config.settings.topicHeight =
       event.key === "Home"
-        ? 32
+        ? 17
         : event.key === "End"
           ? 320
           : Math.max(
-              32,
+              17,
               Math.min(320, height + (event.key === "ArrowUp" ? -10 : 10)),
             );
     topicSettings();

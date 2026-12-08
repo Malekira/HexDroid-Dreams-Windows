@@ -30,7 +30,7 @@ function validateSettings(input, allowThemes=true) {
   if(Number.isFinite(input.autoAwayMinutes))s.autoAwayMinutes=Math.max(1,Math.min(1440,Math.round(input.autoAwayMinutes)));
   if(typeof input.autoAwayNick==='string'&&/^[^\s,:\x00-\x1f]{1,64}$/.test(input.autoAwayNick)&&!/^[#&+!*@]/.test(input.autoAwayNick))s.autoAwayNick=input.autoAwayNick;
   if(typeof input.autoAwayMessage==='string'&&!/[\0\r\n]/.test(input.autoAwayMessage))s.autoAwayMessage=[...input.autoAwayMessage].slice(0,100).join('')||DEFAULTS.autoAwayMessage;
-  if(Number.isFinite(input.topicHeight))s.topicHeight=Math.max(32,Math.min(320,Math.round(input.topicHeight)));
+  if(Number.isFinite(input.topicHeight))s.topicHeight=Math.max(17,Math.min(320,Math.round(input.topicHeight)));
   if(['unified','split'].includes(input.roomView))s.roomView=input.roomView;
   if(Number.isFinite(input.eventsPanePercent))s.eventsPanePercent=Math.max(12,Math.min(65,input.eventsPanePercent));
   if(/^#[a-f\d]{6}$/i.test(input.mentionHighlightColor||''))s.mentionHighlightColor=input.mentionHighlightColor;
