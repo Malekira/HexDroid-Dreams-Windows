@@ -116,7 +116,8 @@ async function run() {
     await expect(page.locator('#conversation-subtitle')).toHaveCSS('height','17px');
     await page.evaluate(()=>window.openDreamsNotify());
     await page.getByRole('textbox',{name:'Nick para Notify',exact:true}).fill('Alice');await page.locator('#notify-dialog').getByRole('button',{name:'Añadir',exact:true}).click();
-    await expect(page.locator('#notify-list')).toContainText('En línea');
+    // Automatic ISON/WHO waits behind room entry and foreground input.
+    await expect(page.locator('#notify-list')).toContainText('En línea',{timeout:15000});
     await page.getByRole('checkbox',{name:'Mostrar eventos en Eventos',exact:true}).check();
 
     const notifyWhoisBefore=received.filter(line=>line.startsWith('WHOIS ')).length;await page.locator('#notify-list').getByRole('button',{name:'Alice',exact:true}).click();await expect(page.locator('#user-profile')).toBeVisible();await expect(page.locator('#user-profile h3')).toHaveText('Alice');expect(received.filter(line=>line.startsWith('WHOIS ')).length).toBe(notifyWhoisBefore);await page.evaluate(()=>window.openDreamsNotify());
