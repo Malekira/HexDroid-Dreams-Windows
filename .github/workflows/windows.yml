@@ -28,6 +28,9 @@ jobs:
       - name: Test metadata persistence by network and WHOIS layout
         run: node scripts/smoke-metadata-desktop.js
         timeout-minutes: 2
+      - name: Test repeated Autoaway and delayed return acknowledgements
+        run: node scripts/smoke-autoaway-cycles-desktop.js
+        timeout-minutes: 2
       - name: Test own photo account, crop upload and compact main window
         run: node scripts/smoke-photo-account-desktop.js
         timeout-minutes: 2
@@ -195,6 +198,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
           node scripts/smoke-metadata-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged repeated Autoaway cycles
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe").Path
+          node scripts/smoke-autoaway-cycles-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test packaged own photo account and compact main window
         timeout-minutes: 2
