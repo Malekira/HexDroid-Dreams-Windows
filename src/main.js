@@ -91,7 +91,7 @@ function createWindow() {
     y: bounds.y,
     width: bounds.width,
     height: bounds.height,
-    minWidth: 760,
+    minWidth: 420,
     minHeight: 500,
     title: "HexDreams IRC",
     icon: path.join(__dirname, "assets", "logo.png"),

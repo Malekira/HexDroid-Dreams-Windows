@@ -17,3 +17,4 @@ test('Window geometry is saved separately from chat settings and survives reopen
   assert.equal(new WindowState(dir).load([primary]).x,50);
   fs.writeFileSync(store.file,'broken'); assert.ok(new WindowState(dir).load([primary]).width > 0);
 });
+test('A narrow main window keeps its chosen width across restarts',()=>{const state=restoreBounds({x:10,y:20,width:440,height:650},[primary]);assert.equal(state.width,440);assert.equal(restoreBounds({x:10,y:20,width:200,height:650},[primary]).width,420);});

@@ -1,12 +1,14 @@
-# HexDreams IRC 0.40.0-beta.35
+# HexDreams IRC 0.40.0-beta.36
 
-Implementación de los cinco pendientes de interfaz:
+Implementación de todos los pendientes anotados desde beta.35:
 
-- Fotos automáticas: se conserva la resolución hasta 512 píxeles, sin ampliar imágenes pequeñas y manteniendo la proporción. Se evita ampliar una miniatura de 96 píxeles en WHOIS y el panel de usuario.
-- WHOIS y perfil: Estado se muestra con su formato IRC y, si no está publicado, «No facilitado».
-- Metadatos: ventana compacta con selector de red/cuenta, pestañas Perfil e IRC, Estado y Biografía junto al nombre y la foto; perfil web opcional plegable y un único Guardar perfil. Todos los datos continúan guardándose por red.
-- Topic: altura reducible hasta una línea de 17 píxeles, mediante arrastre o teclado (Inicio), y persistencia al reiniciar.
-- Ventanas flotantes: controles discretos de minimizar, maximizar/restaurar y cerrar; redimensionamiento y movimiento desde la cabecera. Minimizar libera el bloqueo modal y conserva el contenido; las ventanas minimizadas se recuperan desde la barra inferior.
-- Se conserva la corrección de topic de beta.34: copiar y pegar no infla el contenido IRC original.
+- Ventana principal: ancho mínimo reducido de 760 a 420 píxeles; menús y herramientas se distribuyen en varias filas, el chat conserva espacio para escribir y la lista de usuarios puede abrirse sobre el chat en ventanas estrechas. La anchura elegida se conserva al reiniciar.
+- Cambio de red: pulsar el bloque inferior izquierdo (foto, nick y conexión) abre el selector de redes. También funciona con Enter/Espacio y conserva el último chat y el borrador de cada red.
+- Metadatos → Perfil: «Conectar cuenta web», «Actualizar foto», «Cambiar foto…» y «Desvincular». La autenticación se abre en una ventana aislada del servicio oficial y se comprueba que sea la misma cuenta registrada de la red, aunque el nick visible sea otro.
+- Fotos: selección de archivo, vista previa, recorte cuadrado con zoom/posición y subida al servicio oficial. Se guarda y publica la URL real devuelta por el perfil, incluidas las rutas nuevas con carpeta e identificador, en lugar de construir siempre nick.png.
+- La URL actual se recupera al vincular la cuenta, al abrir Metadatos y al identificar la cuenta IRC en conexiones posteriores. La consulta automática espera detrás de los mensajes y de la entrada en sala.
+- Sesiones web por red: credenciales fuera de la configuración exportable y del renderer; almacenamiento cifrado si el sistema lo permite, o solo durante la sesión actual. La sesión vencida permite volver a conectar la cuenta. Las restricciones de acceso web con proxy siguen vigentes.
 
-Validación: pruebas de resolución de imagen, persistencia por red y publicación real de METADATA/SETNAME, minimizar/restaurar sin perder datos, topic de una línea, suite de interfaz y ejecutable Windows empaquetado.
+Para recuperar automáticamente la foto actual o subir una nueva: Herramientas → Metadatos → Perfil → Conectar cuenta web (una vez por red).
+
+Validación: pruebas de autenticación/callback, cuenta distinta, sesión vencida, aislamiento por red, URL con identificador, recorte y subida; prueba nativa con servidor IRC local y servicio HTTP simulado, ventanas estrechas, cambio de red con borradores, suite de interfaz y ejecutable Windows empaquetado.

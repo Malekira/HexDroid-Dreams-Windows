@@ -65,6 +65,8 @@ async function run() {
   try {
     console.log('Prueba Electron: '+(process.env.DREAMS_BINARY?'ejecutable empaquetado':'código fuente')+' · abrir');
     app = await electron.launch({ args, env, timeout:20000, ...(process.env.DREAMS_BINARY?{executablePath:process.env.DREAMS_BINARY}:{}) }); let page = await app.firstWindow({timeout:20000});
+    // Ozone headless reports a 1px display; exercise the desktop suite at a desktop size.
+    if(process.platform==='linux')await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,800));
     await app.evaluate(({Notification,shell})=>{Notification.isSupported=()=>false;global.__notifyBeeps=0;shell.beep=()=>global.__notifyBeeps++;});
     const rendererErrors = []; page.on('pageerror', e => rendererErrors.push(e.message));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
@@ -516,6 +518,8 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
 
     console.log('Prueba Electron: '+(process.env.DREAMS_BINARY?'ejecutable empaquetado':'código fuente')+' · abrir');
     app = await electron.launch({ args, env, timeout:20000, ...(process.env.DREAMS_BINARY?{executablePath:process.env.DREAMS_BINARY}:{}) }); page = await app.firstWindow({timeout:20000});
+    // Ozone headless reports a 1px display; exercise the desktop suite at a desktop size.
+    if(process.platform==='linux')await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,800));
     await expect(page.locator('html')).toHaveCSS('--bg','#123456');
     expect((await page.evaluate(()=>window.dreams.load())).settings.avatarUrlTemplate).toBe('https://photos.example/{nickLower}.png');
     const restoredLeft = await page.evaluate(() => Math.min(420,innerWidth - 365));
@@ -685,6 +689,8 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     fs.writeFileSync(path.join(dataPath, 'settings.json'), '{broken-settings');
     console.log('Prueba Electron: '+(process.env.DREAMS_BINARY?'ejecutable empaquetado':'código fuente')+' · abrir');
     app = await electron.launch({ args, env, timeout:20000, ...(process.env.DREAMS_BINARY?{executablePath:process.env.DREAMS_BINARY}:{}) }); page = await app.firstWindow({timeout:20000});
+    // Ozone headless reports a 1px display; exercise the desktop suite at a desktop size.
+    if(process.platform==='linux')await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,800));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
     await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a HexDreams IRC');
     await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();

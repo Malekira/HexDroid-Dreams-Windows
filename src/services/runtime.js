@@ -74,6 +74,7 @@ class Runtime {
           (s) => !s.stopped && s.profile.proxy,
         ),
     });
+    this.photoAccounts = new (require('./photo-account').PhotoAccount)(this);
     this.scripts = new ScriptManager(directory, {
       web: this.web,
       host: (a, f) => this.scriptAction(a, f),
@@ -256,6 +257,7 @@ class Runtime {
   enqueue(id,type,data){if(this.closed)return;if(type==='delivery'){this.emit(id,type,data);return;}const previous=this.queues.get(id)||Promise.resolve(),next=previous.then(()=>this.receive(id,type,data)).catch(e=>this.emit(id,'problem',{text:e.message}));this.queues.set(id,next);}
   async receive(id, type, data) {
     if(this.closed)return;
+    this.photoAccounts?.observe(id,type,data);
     if(type==='presence-identity'){
       if(!data.host||!data.presenceKey)return;
       const address=' ('+(data.ident?data.ident+'@':'')+data.host+')';
@@ -794,6 +796,12 @@ class Runtime {
       case 'notifications.list':return this.notificationLog||[];
       case 'notifications.read':{const keys=new Set(Array.isArray(data.keys)?data.keys:[]);for(const item of this.notificationLog||[])if(keys.has(item.key))item.read=true;return{ok:true};}
       case 'notifications.clear':this.notificationLog=[];return{ok:true};
+      case 'photo.account.status':return this.photoAccounts.status(id);
+      case 'photo.account.login':return this.photoAccounts.login(id);
+      case 'photo.account.refresh':return this.photoAccounts.refresh(id);
+      case 'photo.account.logout':return this.photoAccounts.logout(id);
+      case 'photo.account.choose':return this.photoAccounts.choose(id);
+      case 'photo.account.upload':return this.photoAccounts.upload(id,data);
       case 'identity.publish':{const p=this.getConfig().profiles.find(p=>p.id===id);if(!p)throw new Error('Guarda la red antes de publicar.');const session=this.sessions.sessions.get(id);if(session){session.profile.publishPhoto=p.publishPhoto;session.profile.photoUrl=p.photoUrl;}if(!client?.ready)return{pending:true};client.profile.publishPhoto=p.publishPhoto;client.ownAvatarTemplate=p.photoUrl||this.getConfig().settings.avatarUrlTemplate||'https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png';return client.publishOwnAvatar(true);}
       case 'presence.sync': {
         const cfg=this.getConfig();if(!cfg.profiles.some(p=>p.id===id))throw Error('Red no válida.');
