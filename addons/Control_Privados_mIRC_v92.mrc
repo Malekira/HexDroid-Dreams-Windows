@@ -427,10 +427,11 @@ dialog pv_pendientes {
   list 10, 14 40 150 210, size vsbar
   text "Selecciona una solicitud", 14, 178 40 316 22
   edit "", 15, 178 68 316 182, multi read autovs vsbar
-  button "Aceptar", 20, 508 40 158 36
-  button "Ignorar", 22, 508 84 158 36
-  button "Rechazar", 21, 508 128 158 36
-  button "Autoaceptar", 24, 508 172 158 36
+  button "Aceptar", 20, 508 40 158 30
+  button "Ignorar", 22, 508 76 158 30
+  button "Rechazar", 21, 508 112 158 30
+  button "Autoaceptar", 24, 508 148 158 30
+  button "WHOIS", 25, 508 184 158 30
   button "Configuracion", 23, 508 220 158 30
   text "Aceptar: esta sesion. Autoaceptar: guardar el nick para futuras solicitudes.", 11, 14 260 652 18
   text "Ignorar: descartar sin responder. Rechazar: avisar y bloquear en esta sesion.", 46, 14 281 652 18
@@ -471,7 +472,7 @@ alias pv.refrescar {
     dialog -x pv_pendientes
     return
   }
-  did -e pv_pendientes 20,21,22,24
+  did -e pv_pendientes 20,21,22,24,25
   if ($did(pv_pendientes,10).sel == 0) did -c pv_pendientes 10 1
   pv.previa
 }
@@ -523,8 +524,16 @@ on *:DIALOG:pv_pendientes:sclick:10: {
   pv.previa
 }
 
+on *:DIALOG:pv_pendientes:sclick:25: {
+  pv.seleccion whois
+}
+
 on *:DIALOG:pv_pendientes:sclick:24: {
   pv.seleccion autoaceptar
+}
+
+alias pv.whois {
+  whois $1
 }
 
 alias pv.seleccion {
@@ -540,6 +549,7 @@ alias pv.seleccion {
     pvautoagregar %nick
     pv.refrescar
   }
+  elseif ($1 == whois) scid %cid pv.whois %nick
   elseif ($1 == aceptar) scid %cid pv.aceptar %nick
   elseif ($1 == rechazar) scid %cid pv.rechazar %nick
   elseif ($1 == ignorar) scid %cid pv.ignorar %nick
