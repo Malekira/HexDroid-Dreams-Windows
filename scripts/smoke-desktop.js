@@ -70,7 +70,7 @@ async function run() {
     await app.evaluate(({Notification,shell})=>{Notification.isSupported=()=>false;global.__notifyBeeps=0;shell.beep=()=>global.__notifyBeeps++;});
     const rendererErrors = []; page.on('pageerror', e => rendererErrors.push(e.message));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
-    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a HexDreams IRC');
+    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a DreamsIRC para Windows');
     await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();
     // Native fullscreen requires a window manager; verify the actual Windows executable.
     if(process.platform==='win32'){
@@ -117,22 +117,22 @@ async function run() {
     await page.getByRole('separator',{name:'Altura del topic',exact:true}).focus();await page.keyboard.press('Home');
     await expect(page.locator('#conversation-subtitle')).toHaveCSS('height','17px');
     await page.evaluate(()=>window.openDreamsNotify());
-    await page.getByRole('textbox',{name:'Nick para Notify',exact:true}).fill('Alice');await page.locator('#notify-dialog').getByRole('button',{name:'Añadir',exact:true}).click();
+    await page.getByRole('textbox',{name:'Nick para Contactos',exact:true}).fill('Alice');await page.locator('#notify-dialog').getByRole('button',{name:'Añadir',exact:true}).click();
     // Automatic ISON/WHO waits behind room entry and foreground input.
     await expect(page.locator('#notify-list')).toContainText('En línea',{timeout:15000});
     await page.getByRole('checkbox',{name:'Mostrar eventos en Eventos',exact:true}).check();
 
     const notifyWhoisBefore=received.filter(line=>line.startsWith('WHOIS ')).length;await page.locator('#notify-list').getByRole('button',{name:'Alice',exact:true}).click();await expect(page.locator('#user-profile')).toBeVisible();await expect(page.locator('#user-profile h3')).toHaveText('Alice');expect(received.filter(line=>line.startsWith('WHOIS ')).length).toBe(notifyWhoisBefore);await page.evaluate(()=>window.openDreamsNotify());
 
-    await expect(page.getByRole('button',{name:'Notify Alice en línea',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Contactos Alice en línea',exact:true})).toBeVisible();
     expect(await app.evaluate(()=>global.__notifyBeeps)).toBe(0);
     for(const socket of sockets)socket.write(':local 731 Dreamer :Alice\r\n');
     await expect(page.locator('#notify-list')).toContainText('Desconectado');
-    await expect(page.getByRole('button',{name:'Notify Alice en línea',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Contactos Alice en línea',exact:true})).toHaveCount(0);
     await expect.poll(()=>app.evaluate(()=>global.__notifyBeeps)).toBe(1);
     expect(await page.evaluate(()=>conversation(config.profiles[0].id,'*notify*').messages.some(m=>m.text.includes('Alice (ident@host) se desconectó')))).toBe(true);
 
-    await page.getByRole('button',{name:'Cerrar Notify',exact:true}).click();
+    await page.getByRole('button',{name:'Cerrar Contactos',exact:true}).click();
     await page.getByRole('button',{name:'Registro Eventos *notify*',exact:true}).click();await expect(page.locator('#conversation-title')).toHaveText('Eventos');await expect(page.locator('#message-input')).toBeDisabled();await expect(page.locator('#messages')).toContainText('Alice (ident@host) se desconectó');await page.evaluate(()=>choose(config.profiles[0].id,'#dreams'));
 
     await page.evaluate(()=>window.openDreamsNotify());
@@ -182,7 +182,7 @@ async function run() {
     for(const socket of sockets)socket.write(':Alice!ident@host NICK :Alicia\r\n');
     await page.getByRole('button',{name:'Sala #dreams',exact:true}).click();
     await expect(page.getByRole('button',{name:'@Alicia',exact:true})).toBeVisible();
-    await expect(page.getByRole('button',{name:'Notify Alicia en línea',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Contactos Alicia en línea',exact:true})).toBeVisible();
     await expect(page.locator('#messages .event-nick-change').last()).toContainText('Alice → Alicia');
     await expect(page.getByRole('button',{name:'@Alice',exact:true})).toHaveCount(0);
     for(const socket of sockets)socket.write(':Alicia!ident@host NICK :Alice\r\n');
@@ -692,7 +692,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     // Ozone headless reports a 1px display; exercise the desktop suite at a desktop size.
     if(process.platform==='linux')await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,800));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
-    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a HexDreams IRC');
+    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a DreamsIRC para Windows');
     await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();
     await expect(page.locator('#toast')).toContainText('No se pudo leer la configuración');
     expect(fs.readdirSync(dataPath).some(name => name.startsWith('settings.json.recovery-'))).toBe(true);

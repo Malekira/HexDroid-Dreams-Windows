@@ -5,16 +5,16 @@ const { execFileSync } = require('node:child_process');
 const { version } = require('../package.json');
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
-const appDir = path.join(dist, 'HexDreamsIRC-win32-x64');
-if (!fs.existsSync(path.join(appDir, 'HexDreamsIRC.exe'))) throw new Error('Primero ejecuta npm run build:win.');
+const appDir = path.join(dist, 'DreamsIRC-win32-x64');
+if (!fs.existsSync(path.join(appDir, 'DreamsIRC.exe'))) throw new Error('Primero ejecuta npm run build:win.');
 const launcher = `@echo off
 setlocal
 set "DREAMS_LOG_DIR=%APPDATA%\\HexDroidDreams-Desktop"
 if not exist "%DREAMS_LOG_DIR%" mkdir "%DREAMS_LOG_DIR%"
-echo HexDreams IRC - Inicio con diagnostico
+echo DreamsIRC - Inicio con diagnostico
 echo El registro se guardara en "%DREAMS_LOG_DIR%\\launcher.log"
 pushd "%~dp0"
-"%~dp0HexDreamsIRC.exe" --enable-logging=file --log-file="%DREAMS_LOG_DIR%\\chromium.log" > "%DREAMS_LOG_DIR%\\launcher.log" 2>&1
+"%~dp0DreamsIRC.exe" --enable-logging=file --log-file="%DREAMS_LOG_DIR%\\chromium.log" > "%DREAMS_LOG_DIR%\\launcher.log" 2>&1
 set "DREAMS_EXIT=%ERRORLEVEL%"
 echo Codigo de salida: %DREAMS_EXIT% >> "%DREAMS_LOG_DIR%\\launcher.log"
 popd
@@ -41,9 +41,9 @@ fs.copyFileSync(path.join(root,'test','fixtures','mirc','Control_Privados_mIRC_v
 for(const file of ['ignorakuerys.xcr','PVGuard.mrc'])fs.copyFileSync(path.join(root,'test','fixtures','mirc',file),path.join(mircExamples,file));
 fs.copyFileSync(path.join(root,'docs','PANELES-MIRC.md'),path.join(mircExamples,'PANELES.md'));
 fs.copyFileSync(path.join(root,'docs','COMPATIBILIDAD-MIRC.md'),path.join(mircExamples,'ALCANCE.md'));
-const isolatedLauncher='@echo off\r\nsetlocal\r\nstart "" "%~dp0HexDreamsIRC.exe" "--user-data-dir=%~dp0Datos-Prueba-Compatibilidad"\r\n';
+const isolatedLauncher='@echo off\r\nsetlocal\r\nstart "" "%~dp0DreamsIRC.exe" "--user-data-dir=%~dp0Datos-Prueba-Compatibilidad"\r\n';
 fs.writeFileSync(path.join(appDir,'Probar-compatibilidad.cmd'),isolatedLauncher);
-const zipPath = path.join(dist, `HexDreams-IRC-${version}-Windows-x64.zip`);
+const zipPath = path.join(dist, `DreamsIRC-${version}-Windows-x64.zip`);
 fs.rmSync(zipPath, { force: true });
 if (process.platform === 'win32') {
   // Arguments are delivered through the environment, not interpolated into PowerShell code.

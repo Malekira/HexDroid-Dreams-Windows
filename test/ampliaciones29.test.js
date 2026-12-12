@@ -28,7 +28,7 @@ test('Optional Anti-PV intercepts, accepts, rejects, ignores and respects its ma
  assert.equal(vm.dispatch('TEXT',{...fields,network:'b'}).halted,true);
  assert.equal(vm.dispatch('ACTION',{...fields,nick:'Accion',buffer:'Accion'}).halted,true);
 });
-test('Notify sharing preserves individual preferences and remains network-scoped',()=>{
+test('Contactos sharing preserves individual preferences and remains network-scoped',()=>{
  const {names}=require('../src/services/notify-policy'),a={notifyNicks:['A']},b={notifyNicks:['B']},cfg={settings:{sharedNotify:true,sharedNotifyNicks:['C']}};
  assert.deepEqual(names(cfg,a),['C']);assert.deepEqual(names(cfg,b),['C']);cfg.settings.sharedNotify=false;assert.deepEqual(names(cfg,a),['A']);assert.deepEqual(names(cfg,b),['B']);
 });

@@ -9,12 +9,12 @@ test('G/Z/K-line errors preserve the actual reason and registration rejection co
 test('Server ban NOTICE is visible even without a joined room and manual disconnect is not an error',()=>{
  const {c,events}=client();c.receive(Buffer.from(':s NOTICE Me :You are G-lined: motivo remoto\r\n'));assert.equal(events.length,1);assert.equal(events[0].fatal,false);c.disconnect();c.fail('error de cierre manual');assert.equal(events.length,1);c.presence.stop();c.clones.stop();
 });
-test('Notify background numerics are tagged while presence events and manual ISON remain available',()=>{
+test('Contactos background numerics are tagged while presence events and manual ISON remain available',()=>{
  const {c}=client(),server=[],presence=[];c.ready=true;c.on('server',e=>server.push(e));c.on('presence',e=>presence.push(e));c.presence.poll();c.receive(Buffer.from(':s 303 Me :Alice\r\n'));assert.equal(server.at(-1).routinePresence,true);assert.equal(presence.at(-1).online,true);
  c.sendRaw('ISON Alice');c.receive(Buffer.from(':s 303 Me :Alice\r\n'));assert.notEqual(server.at(-1).routinePresence,true);
  c.receive(Buffer.from(':s 731 Me :Alice\r\n'));assert.equal(server.at(-1).routinePresence,true);assert.equal(presence.at(-1).online,false);c.presence.stop();c.clones.stop();
 });
-test('Runtime keeps NUMERIC script hooks but omits routine Notify replies from logs and Status',async()=>{
+test('Runtime keeps NUMERIC script hooks but omits routine Contactos replies from logs and Status',async()=>{
  const seen=[],emitted=[],logs=[],context={getConfig:()=>({settings:{},profiles:[]}),scripts:{event:async(name,f)=>{seen.push([name,f]);return{text:f.text};}},writeTextLog:(...args)=>logs.push(args),emit:(...args)=>emitted.push(args)};
  await Runtime.prototype.receive.call(context,'a','server',{code:'303',text:'Alice Bob',routinePresence:true});assert.equal(seen[0][0],'NUMERIC');assert.equal(logs.length,0);assert.equal(emitted.length,0);
  await Runtime.prototype.receive.call(context,'a','server',{code:'303',text:'Manual ISON'});assert.equal(emitted.length,1);

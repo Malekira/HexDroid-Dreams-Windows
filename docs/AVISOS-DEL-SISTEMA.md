@@ -1,6 +1,6 @@
 # Avisos del sistema
 
-Configuración → Notificaciones → Avisos del sistema controla los mensajes flotantes dentro de HexDreams. Se puede desactivar el conjunto o elegir privados, menciones, NOTICE y entradas/salidas/cambios de nick de Notify. Los privados vienen desactivados en los flotantes y pueden seguir notificando mediante Windows. Los controles de Windows y los flotantes son independientes; los silencios de usuarios y conversaciones y las preferencias de foco de mensajes siguen respetándose.
+Configuración → Notificaciones → Avisos del sistema controla los mensajes flotantes dentro de DreamsIRC. Se puede desactivar el conjunto o elegir privados, menciones, NOTICE y entradas/salidas/cambios de nick de Contactos. Los privados vienen desactivados en los flotantes y pueden seguir notificando mediante Windows. Los controles de Windows y los flotantes son independientes; los silencios de usuarios y conversaciones y las preferencias de foco de mensajes siguen respetándose.
 
 Los avisos permanecen centrados abajo, desaparecen solos y no quitan el foco. Notify conserva borde violeta; menciones y NOTICE, amarillo.
 

@@ -8,7 +8,7 @@ const fold = (s) =>
     );
 function normalizeNotify(input = []) {
   if (!Array.isArray(input) || input.length > 2000)
-    throw new Error("La lista Notify admite hasta 2000 apodos combinados.");
+    throw new Error("La lista Contactos admite hasta 2000 apodos combinados.");
   const seen = new Set();
   return input
     .map((n) => {
@@ -19,7 +19,7 @@ function normalizeNotify(input = []) {
         Buffer.byteLength(n) > 80 ||
         /^[#&+!~@%]|[\s\x00-\x1f:,]/.test(n)
       )
-        throw new Error("Apodo de Notify no válido.");
+        throw new Error("Apodo de Contactos no válido.");
       return n;
     })
     .filter((n) => {

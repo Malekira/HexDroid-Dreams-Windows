@@ -288,8 +288,7 @@ class Runtime {
       try{const previous=this.nickHistory?.observe(id,data)||[];if(previous.length){
         const item={nick:data.next||data.nick,text:(data.next||data.nick)+' entró antes como: '+[...new Set(previous.map(row=>row.nick))].slice(0,30).join(', ')+' · Coincidencia de host/vhost, no identidad confirmada.',category:'nick-history'};
         Runtime.prototype.recordEvent.call(this,id,item);
-        const client=this.sessions?.get?.(id),rooms=new Set();if(data.channel&&client?.joined?.has(require('../irc').fold(data.channel)))rooms.add(client.joined.get(require('../irc').fold(data.channel)));
-        for(const [channel,members]of client?.members||[])if(members.has(require('../irc').fold(data.next||data.nick)))rooms.add(client.joined?.get(channel)||channel);
+        const client=this.sessions?.get?.(id),rooms=new Set((this.nickHistory?.takeJoinedChannels?.(id,item.nick)||[]).filter(room=>client?.joined?.has(require('../irc').fold(room))));
         for(const target of rooms)await Runtime.prototype.receive.call(this,id,'room-event',{target,text:require('./event-style').format(item),eventType:'nick-history',nick:item.nick});
       }}catch(e){this.emit(id,'problem',{text:'Nicks de usuario: '+e.message});}
       this.identityTracker?.observe(id,{...data,server:this.sessions?.get?.(id)?.profile.host||this.getConfig().profiles?.find(p=>p.id===id)?.host||''});return;
@@ -308,7 +307,7 @@ class Runtime {
       this.writeTextLog(id,{target:'*',event:true,error:true,text});
       const entry={key:require('node:crypto').randomUUID(),network:id,target:'*',kind:'connection',nick:'Servidor',text,time:new Date().toISOString(),read:false};
       this.notificationLog||=[];this.notificationLog.push(entry);if(this.notificationLog.length>500)this.notificationLog.shift();this.emit(id,'notification-entry',{entry});
-      try{if(this.getConfig().settings.notifications!==false&&!this.getWindow?.()?.isFocused?.()&&this.electron?.Notification?.isSupported?.()){const popup=new this.electron.Notification({title:'HexDreams · Conexión · '+name,body:data.reason,silent:true});popup.show();}}catch{}
+      try{if(this.getConfig().settings.notifications!==false&&!this.getWindow?.()?.isFocused?.()&&this.electron?.Notification?.isSupported?.()){const popup=new this.electron.Notification({title:'DreamsIRC · Conexión · '+name,body:data.reason,silent:true});popup.show();}}catch{}
       this.emit(id,type,{...data,text});return;
     }
     if (type === "problem") {
@@ -330,11 +329,11 @@ class Runtime {
       const s=this.getConfig().settings,renamed=type==='presence-nick',kind=renamed?'nick':data.online?'online':'offline';
       if(!(s.mutedUsers?.[id]||[]).some(n=>[data.nick,data.old,data.newNick].some(name=>name&&require('../irc').fold(n)===require('../irc').fold(name)))){
         const text=renamed?data.old+' → '+data.newNick:data.nick+(data.online?' se conectó':' se desconectó'),name=this.getConfig().profiles?.find(p=>p.id===id)?.name||id;
-        const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';Runtime.prototype.recordWatch.call(this,id,{kind:'notify',nick:data.newNick||data.currentNick||data.nick,text:'Notify · '+name+' · '+text+address+(data.guest?' · Cambio a nick Guest; motivo no confirmado por la red.':''),host:data.host,ident:data.ident,guest:data.guest===true,time:data.time,presenceKey:data.presenceKey});
-        if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Notify · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,hostUnavailable:data.hostUnavailable,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
+        const address=data.host?' ('+(data.ident?data.ident+'@':'')+data.host+')':data.hostUnavailable?' (host no disponible)':'';Runtime.prototype.recordWatch.call(this,id,{kind:'notify',nick:data.newNick||data.currentNick||data.nick,text:'Contactos · '+name+' · '+text+address+(data.guest?' · Cambio a nick Guest; motivo no confirmado por la red.':''),host:data.host,ident:data.ident,guest:data.guest===true,time:data.time,presenceKey:data.presenceKey});
+        if(require('./alert-policy').popup(s,kind))this.emit(id,'presence-alert',{text:'Contactos · '+name+' · '+text,nick:data.nick,ident:data.ident,host:data.host,hostUnavailable:data.hostUnavailable,...(renamed?{old:data.old,newNick:data.newNick}:{online:data.online})});
         if(s.notifications!==false&&s.notifyPresence!==false&&(renamed?s.notifyNickChanges!==false:data.online||s.notifyPresenceOffline!==false)){
           if(s.notifyPresenceSound!==false)this.electron.shell.beep();
-          if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Notify · '+(renamed?'Cambio de nick':name),body:text+(data.host?' · '+(data.ident?data.ident+'@':'')+data.host:data.hostUnavailable?' · Host no disponible':''),silent:true});n.show();}
+          if(!this.getWindow()?.isFocused()&&this.electron.Notification.isSupported()){const n=new this.electron.Notification({title:'Contactos · '+(renamed?'Cambio de nick':name),body:text+(data.host?' · '+(data.ident?data.ident+'@':'')+data.host:data.hostUnavailable?' · Host no disponible':''),silent:true});n.show();}
         }
       }
     }
@@ -756,8 +755,8 @@ class Runtime {
       client = this.sessions.get(id),
       target = data.target;
     switch (name) {
-      case 'dictionary.export': {const file=await this.destination({defaultPath:'HexDreams-diccionario.json',filters:[{name:'Diccionario HexDreams',extensions:['json']}]});if(!file)return{cancelled:true};fs.writeFileSync(file,require('./dictionary-files').serializeDictionary(this.getConfig().settings.dictionary),{mode:0o600});return{ok:true};}
-      case 'dictionary.import': {const file=await this.pick({filters:[{name:'Diccionario HexDreams',extensions:['json']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>8*1024*1024)throw Error('El archivo de diccionario supera 8 MB.');const rules=require('./dictionary-files').parseDictionary(fs.readFileSync(file,'utf8')),config=structuredClone(this.getConfig());config.settings.dictionary=require('../writing').mergeDictionary(config.settings.dictionary,rules);this.saveConfig(config);return{ok:true,dictionary:config.settings.dictionary,imported:rules.length};}
+      case 'dictionary.export': {const file=await this.destination({defaultPath:'DreamsIRC-diccionario.json',filters:[{name:'Diccionario DreamsIRC',extensions:['json']}]});if(!file)return{cancelled:true};fs.writeFileSync(file,require('./dictionary-files').serializeDictionary(this.getConfig().settings.dictionary),{mode:0o600});return{ok:true};}
+      case 'dictionary.import': {const file=await this.pick({filters:[{name:'Diccionario DreamsIRC',extensions:['json']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>8*1024*1024)throw Error('El archivo de diccionario supera 8 MB.');const rules=require('./dictionary-files').parseDictionary(fs.readFileSync(file,'utf8')),config=structuredClone(this.getConfig());config.settings.dictionary=require('../writing').mergeDictionary(config.settings.dictionary,rules);this.saveConfig(config);return{ok:true,dictionary:config.settings.dictionary,imported:rules.length};}
       case 'game.uno.solo':return this.uno.solo(data.owner,data.bots);
       case 'game.uno.create':return this.uno.create(data.owner,id);
       case 'game.uno.invite':return this.uno.invite(data.owner,data.game,data.nick);
@@ -781,8 +780,8 @@ class Runtime {
       case 'game.tictactoe.rematch':return this.games.rematch(data.owner,data.game);
       case 'game.tictactoe.list':return this.games.list(data.owner);
 
-      case "theme.import": {const file=await this.pick({filters:[{name:'Tema HexDreams',extensions:['json']}]});if(!file)return {cancelled:true};if(fs.statSync(file).size>262144)throw Error('El tema supera 256 KB.');return {theme:require('../theme-files').parseTheme(fs.readFileSync(file,'utf8'))};}
-      case "theme.export": {const text=require('../theme-files').serializeTheme(data.name||'Mi tema',data.settings||this.getConfig().settings);const file=await this.destination({defaultPath:'HexDreams-tema.json',filters:[{name:'Tema HexDreams',extensions:['json']}]});if(file)fs.writeFileSync(file,text,'utf8');return {ok:!!file};}
+      case "theme.import": {const file=await this.pick({filters:[{name:'Tema DreamsIRC',extensions:['json']}]});if(!file)return {cancelled:true};if(fs.statSync(file).size>262144)throw Error('El tema supera 256 KB.');return {theme:require('../theme-files').parseTheme(fs.readFileSync(file,'utf8'))};}
+      case "theme.export": {const text=require('../theme-files').serializeTheme(data.name||'Mi tema',data.settings||this.getConfig().settings);const file=await this.destination({defaultPath:'DreamsIRC-tema.json',filters:[{name:'Tema DreamsIRC',extensions:['json']}]});if(file)fs.writeFileSync(file,text,'utf8');return {ok:!!file};}
 
       case 'logs.text.list':this.textLogs.configure(this.getConfig().settings);this.textLogs.prune();return this.textLogs.describe(this.getConfig().profiles,this.getConfig().settings);
       case 'logs.text.read':return this.textLogs.read(data.id,data.offset);
@@ -1289,7 +1288,7 @@ class Runtime {
         try{
           const selected=require('./config-selection').exportConfig(this.getConfig(),data.sections);
           if((data.includeHistory||data.includeSecrets)&&!selected.sections.includes('networks'))throw Error('Incluye redes para exportar el historial y las credenciales asociadas.');
-          const file=await this.destination({defaultPath:'HexDreams-backup.hdb',filters:[{name:'Respaldo HexDreams',extensions:['hdb']}]});if(!file)return{cancelled:true};
+          const file=await this.destination({defaultPath:'DreamsIRC-backup.hdb',filters:[{name:'Respaldo DreamsIRC',extensions:['hdb']}]});if(!file)return{cancelled:true};
           progress({phase:'Preparando respaldo',percent:0});
           const secrets=data.includeSecrets?{vault:this.vault.exportValues(),encryption:this.crypto.targets,scripts:this.scripts.scripts}:null;
           const ids=new Set(selected.config.profiles.map(p=>p.id));
@@ -1302,7 +1301,7 @@ class Runtime {
         if(this.backupBusy)throw Error('Ya hay un respaldo en curso.');this.backupBusy=true;
         let backup;const progress=value=>this.emit(null,'backup-progress',{operationId:data.operationId,...value});
         try{
-        const file=await this.pick({filters:[{name:'Respaldo HexDreams IRC',extensions:['hdb','json']}]});if(!file)return{cancelled:true};
+        const file=await this.pick({filters:[{name:'Respaldo DreamsIRC para Windows',extensions:['hdb','json']}]});if(!file)return{cancelled:true};
         progress({phase:'Leyendo y validando respaldo',percent:0});
         backup=await require('./backup-stream').prepareFile(file,data.password,progress);
         const selectedSections=require('./config-selection').selection(data.sections);
@@ -1481,13 +1480,13 @@ class Runtime {
         require('../irc').token(data.nick,'Apodo');
         const settings=this.getConfig().settings;if(settings.mediaEnabled===false||(settings.showAvatars===false&&settings.showMessageAvatars===false)||!settings.autoAvatars)return{disabled:true};
         const now=Date.now(),resolved=this.resolvePhoto(id,data.nick,{automatic:true,now});if(!resolved.url)return{empty:true,blocked:resolved.blocked};
-        const key=id+'|'+resolved.version+'|'+resolved.url,saved=this.avatarCache.get(key);if(saved&&now-saved.time<60000)return{image:saved.image};
+        const key=id+'|'+resolved.version+'|'+resolved.url,saved=this.avatarCache.get(key);if(saved&&now-saved.time<60000)return{image:saved.image,decodeInWorker:true};
         if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
         const response=await this.web.request(resolved.url,{domains:[new URL(resolved.url).hostname],maxBytes:2097152});if(response.status!==200)throw new Error('Foto no encontrada (HTTP '+response.status+').');if(!imageMime(response.body))throw new Error('La URL de foto no devolvió una imagen compatible.');
         await new Promise(resolve=>setImmediate(resolve));
         if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
         const current=this.resolvePhoto(id,data.nick,{automatic:true,now});if(current.client!==resolved.client||current.version!==resolved.version||current.url!==resolved.url)return{stale:true};
-        const picture=this.electron.nativeImage.createFromBuffer(response.body);if(picture.isEmpty())throw new Error('No se pudo decodificar la foto.');const size=picture.getSize();if(size.width*size.height>32000000)throw new Error('Foto demasiado grande.');const image=picture.resize({width:Math.max(1,Math.round(size.width*Math.min(1,512/size.width,512/size.height))),height:Math.max(1,Math.round(size.height*Math.min(1,512/size.width,512/size.height))),quality:'best'}).toDataURL();if(this.avatarCache.size>=64)this.avatarCache.delete(this.avatarCache.keys().next().value);this.avatarCache.set(key,{image,time:now});return{image};}
+        const image='data:'+imageMime(response.body)+';base64,'+response.body.toString('base64');if(this.avatarCache.size>=64)this.avatarCache.delete(this.avatarCache.keys().next().value);this.avatarCache.set(key,{image,time:now});return{image,decodeInWorker:true};}
       case "avatar.preview":return this.action('photo.load',{network:id,nick:data.nick});
       case "media.preview": {
         const u = new URL(data.url);

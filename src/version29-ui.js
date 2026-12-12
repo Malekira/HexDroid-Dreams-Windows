@@ -20,8 +20,8 @@
     toggles.push(()=>{const enabled=key==='nickCompletion'?config.settings.nickCompletion?.enabled===true:config.settings.dictionaryEnabled!==false;toggle.textContent=(enabled?'✓ Desactivar':'Activar');toggle.setAttribute('aria-checked',String(enabled));});
   }
   menu.addEventListener('toggle',()=>{if(menu.open){for(const m of document.querySelectorAll('.menubar .menu'))if(m!==menu)m.open=false;update();}else for(const b of popup.querySelectorAll('.appearance-branch'))b.open=false;});
-  action(document.querySelector('[data-panel=layout]'),'Administrar listas de Notify…',()=>window.addDreamsNotifyUser?.());
-  const filter=el('select');filter.id='notify-network-filter';filter.setAttribute('aria-label','Red de Notify');document.querySelector('.notify-sidebar-title').insertBefore(filter,$('notify-add-user'));
+  action(document.querySelector('[data-panel=layout]'),'Administrar listas de Contactos…',()=>window.addDreamsNotifyUser?.());
+  const filter=el('select');filter.id='notify-network-filter';filter.setAttribute('aria-label','Red de Contactos');document.querySelector('.notify-sidebar-title').insertBefore(filter,$('notify-add-user'));
   filter.onchange=()=>{config.settings.notifyFilter=filter.value;persist().catch(e=>notify(e.message,true));window.renderDreamsNotify?.();};
   const sidebar=$('private-panel'),notifyTitle=$('notify-add-user').parentElement;
   const double=()=>el('hr','sidebar-double-divider');

@@ -629,6 +629,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       if(c==="NOTICE"&&!(m.prefix||"").includes("!")&&/\b(?:[zgk]-?line[ds]?|bann?ed|closing link|connection (?:denied|refused))\b/i.test(p.at(-1)||""))this.reportConnectionError(p.at(-1),{code:c,fatal:false});
       if(!this.ready&&/^[45]\d\d$/.test(c)&&c!=="422")this.reportConnectionError(p.slice(1).join(" "),{code:c,fatal:false});
       this.idleQuery.receive(m);
+      if(["318","369","401","402","431"].includes(c)&&p[1])this.background.completeQuery("whois:"+fold(p[1]));
       if(c==='JOIN'&&p.length<3&&fold(m.nick)!==fold(this.nick)&&![...this.members.values()].some(group=>group.has(fold(m.nick))))this.accountState(m.nick,'');
       const identityObservation=require('./identity-observation').decode(m);if(identityObservation){const observation={...identityObservation,own:fold(identityObservation.nick)===fold(this.nick)};this.identityCache.observe(observation);if(Object.hasOwn(observation,'account'))this.accountState(observation.nick,observation.account);if(observation.kind==='seen'&&observation.host)this.presence.observeIdentity(observation);this.emit('identity-observation',observation);}
       // Dialog addons need $address for a new private sender even without shared rooms.
@@ -1363,8 +1364,10 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     request(command, target) {
       if (/^WHO /i.test(command))
         this.pendingWho = { target, time: Date.now() };
+      if (/^WHOWAS /i.test(command)) this.background.holdQuery("whois:"+fold(command.split(" ").at(-1)));
       if (/^WHOIS /i.test(command)) {
         const nick = command.split(" ").at(-1);
+        this.background.holdQuery("whois:"+fold(nick));
         this.pendingWhowas.delete(fold(nick));
         this.pendingWhois.set(fold(nick), { target, time: Date.now() });
         if (this.pendingWhois.size > 100)

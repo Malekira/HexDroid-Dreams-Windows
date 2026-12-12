@@ -46,7 +46,7 @@ function validateProfile(p) {
   const realName =
     typeof p.realName === "string"
       ? p.realName
-      : "HexDreams IRC";
+      : "DreamsIRC para Windows";
   if (/[\0\r\n]/.test(realName + saslUsername))
     throw new Error("Identidad no válida.");
   if(iconv.encode(`USER ${username} 0 * :${realName}`,encoding).length>510)

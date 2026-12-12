@@ -71,8 +71,8 @@
   Workspace.sequence = 0;
   function panelSizes(width, settings) {
     let left = settings.showPrivates === false ? 0 : settings.sidebarWidth;
-    let right = settings.showUsers === false ? 0 : settings.usersWidth;
-    const budget = Math.max(0, width - 360 - (left ? 5 : 0) - (right ? 5 : 0));
+    let right = settings.showUsers === false || width < 560 ? 0 : settings.usersWidth;
+    const budget = Math.max(0, width - (width < 760 ? 220 : 360) - (left ? 5 : 0) - (right ? 5 : 0));
     if (left + right > budget) {
       const ratio = budget / (left + right); left = Math.floor(left * ratio); right = Math.floor(right * ratio);
     }

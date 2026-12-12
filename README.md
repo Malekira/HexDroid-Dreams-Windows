@@ -1,15 +1,15 @@
-# HexDreams IRC para Windows
+# DreamsIRC para Windows
 
-Cliente IRC de escritorio creado desde cero. Versión de prueba con IRC y sistemas avanzados: **0.39.0**.
+Cliente IRC de escritorio creado desde cero. Versión de prueba con IRC y sistemas avanzados: **0.40.0-beta.38**.
 
 Este repositorio contiene exclusivamente el proyecto Windows activo. El proyecto Android está en [Malekira/HexDroid-Dreams-Android](https://github.com/Malekira/HexDroid-Dreams-Android).
 
-**[Descargar la versión Windows](https://github.com/Malekira/HexDroid-Dreams-Windows/releases/tag/dreams-windows-v0.39.0)**
+**[Descargar la versión Windows](https://github.com/Malekira/HexDroid-Dreams-Windows/releases/tag/dreams-windows-v0.40.0-beta.38)**
 
 ## Abrir en Windows
 
-1. Extrae **todo** `HexDreams-IRC-0.39.0-Windows-x64.zip` en una carpeta normal.
-2. Abre `HexDreamsIRC.exe` dentro de la carpeta extraída. No necesita MSI ni instalar Node.js.
+1. Extrae **todo** `DreamsIRC-0.40.0-beta.38-Windows-x64.zip` en una carpeta normal.
+2. Abre `DreamsIRC.exe` dentro de la carpeta extraída. No necesita MSI ni instalar Node.js.
 3. Añade una red: servidor, puerto, TLS, apodo y, opcionalmente, salas de inicio.
 4. Pulsa **Guardar y conectar**. Usa **Unirse a sala** para entrar en más salas.
 
@@ -102,7 +102,7 @@ node scripts/package-artifacts.js
 
 `test:ui` utiliza Chromium en `/usr/bin/chromium` por defecto. En Windows configura `CHROMIUM_PATH` con la ruta de un Chrome/Chromium instalado. `test:desktop` usa el Electron real; en Linux añade únicamente para esta prueba las opciones de ejecución sin pantalla del entorno. La aplicación de Windows mantiene su sandbox normal.
 
-El empaquetado genera `dist/HexDreamsIRC-win32-x64/HexDreamsIRC.exe`; distribuye toda la carpeta, no solo el ejecutable. `package-artifacts.js` añade el lanzador de diagnóstico y crea el ZIP mediante PowerShell en Windows o `zip` en Linux.
+El empaquetado genera `dist/DreamsIRC-win32-x64/DreamsIRC.exe`; distribuye toda la carpeta, no solo el ejecutable. `package-artifacts.js` añade el lanzador de diagnóstico y crea el ZIP mediante PowerShell en Windows o `zip` en Linux.
 
 ## Validación
 
@@ -126,7 +126,7 @@ Puedes crear un certificado local y firmar cada copia en tu Windows con [sign-pe
 
 Identidad y foto independientes en Editar red; comandos de conexión con `/login`, `/nick` y `/identify` sin raw; árbol de configuración lateral y diálogos uniformes; correcciones de fotos y colores IRC/ANSI extendidos. La foto elegida es local a esa identidad; compartirla en IRC requiere una URL pública y soporte de metadatos. Consulta [las notas](RELEASE-NOTES.md).
 
-El historial SQLite exclusivo se guarda en `HexDreams-IRC-history/hexdreams-history.sqlite`, dentro de la carpeta de historial seleccionada (por defecto, el perfil de HexDreams). Los scripts conservan sus datos aparte. La primera apertura copia los mensajes de `history.sqlite` sin usar su índice de búsqueda ni modificar el archivo anterior; los TXT no cambian. No debe compartirse esta nueva base con otras aplicaciones.
+El historial SQLite exclusivo se guarda en `HexDreams-IRC-history/hexdreams-history.sqlite`, dentro de la carpeta de historial seleccionada (por defecto, el perfil de DreamsIRC). Los scripts conservan sus datos aparte. La primera apertura copia los mensajes de `history.sqlite` sin usar su índice de búsqueda ni modificar el archivo anterior; los TXT no cambian. No debe compartirse esta nueva base con otras aplicaciones.
 
 Notify permite guardar cada nick en una lista de conexión o en Todas, y elegir si se comprueba solo en la conexión propietaria, en otras con la misma dirección de servidor o en todos los servidores. Se puede consultar una lista cuyo perfil esté desconectado usando las conexiones autorizadas que sigan activas. El panel identifica la conexión observadora; sin observadores disponibles el estado queda sin confirmar.
 

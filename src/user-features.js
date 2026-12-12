@@ -255,7 +255,7 @@
     );
     button("Abrir PV", () => choose(id, nick), userPanel);
     button(
-      "Notify",
+      "Contactos",
       async () => {
         await window.followDreamsUser?.(id, nick);
         showProfile();

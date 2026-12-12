@@ -2,6 +2,7 @@
 const electron = require("electron");
 const { app, BrowserWindow, ipcMain, dialog, shell, screen, clipboard } =
   electron;
+app.setName("DreamsIRC");
 let Runtime, Store, WindowState;
 const fs = require("node:fs");
 const path = require("node:path");
@@ -15,7 +16,7 @@ try {
   app.setPath("userData", dataDirectory);
 } catch (error) {
   dialog.showErrorBox(
-    "HexDreams IRC",
+    "DreamsIRC para Windows",
     "No se pudo crear la carpeta de datos: " + error.message,
   );
   app.exit(1);
@@ -43,7 +44,7 @@ function fatal(error) {
   log(error.stack || String(error));
   if (quitting) return;
   dialog.showErrorBox(
-    "HexDreams IRC — error",
+    "DreamsIRC para Windows — error",
     `${error.message || error}\n\nRegistro: ${logFile || app.getPath("userData")}`,
   );
 }
@@ -93,7 +94,7 @@ function createWindow() {
     height: bounds.height,
     minWidth: 420,
     minHeight: 500,
-    title: "HexDreams IRC",
+    title: "DreamsIRC para Windows",
     icon: path.join(__dirname, "assets", "logo.png"),
     backgroundColor: "#0c1019",
     autoHideMenuBar: true,
@@ -113,7 +114,7 @@ function createWindow() {
   if (process.platform === "win32" && app.isPackaged)
     window.setAppDetails({
       appId: "org.hexdreams.irc",
-      relaunchDisplayName: "HexDreams IRC",
+      relaunchDisplayName: "DreamsIRC para Windows",
       appIconPath: process.execPath,
       appIconIndex: 0,
       relaunchCommand: '"' + process.execPath + '"',
@@ -131,7 +132,7 @@ function createWindow() {
     log("Renderer terminado: " + details.reason);
     if (quitting || details.reason === "clean-exit") return;
     dialog.showErrorBox(
-      "HexDreams IRC",
+      "DreamsIRC para Windows",
       "La interfaz se cerró inesperadamente. Vuelve a abrir la aplicación. El diagnóstico está en startup.log.",
     );
   });
@@ -243,7 +244,7 @@ else {
             height: 740,
             minWidth: 700,
             minHeight: 420,
-            title: "Historial — HexDreams IRC",
+            title: "Historial — DreamsIRC para Windows",
             icon: path.join(__dirname, "assets", "logo.png"),
             webPreferences: {
               preload: path.join(__dirname, "history-preload.js"),
@@ -302,7 +303,7 @@ else {
       createWindow();
       if (app.commandLine.getSwitchValue("ozone-platform") !== "headless") {
         tray = new electron.Tray(path.join(__dirname, "assets", "tray.png"));
-        tray.setToolTip("HexDreams IRC");
+        tray.setToolTip("DreamsIRC para Windows");
         const show = () => {
           window?.restore();
           window?.show();
@@ -312,7 +313,7 @@ else {
         try{electron.globalShortcut.register("CommandOrControl+Shift+Z",()=>window?.hide());}catch(error){log("Atajo de bandeja: "+error.message);}
         tray.setContextMenu(
           electron.Menu.buildFromTemplate([
-            { label: "Abrir HexDreams IRC", click: show },
+            { label: "Abrir DreamsIRC para Windows", click: show },
             { label: "Salir", click: () => app.quit() },
           ]),
         );

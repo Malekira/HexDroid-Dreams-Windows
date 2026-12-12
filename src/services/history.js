@@ -15,7 +15,7 @@ class HistoryStore {
     try {
       const owner = this.db.prepare("PRAGMA application_id").get().application_id;
       if (owner !== 0 && owner !== 0x48445848) throw Error("El archivo de historial pertenece a otra aplicación.");
-      if (owner === 0 && this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().length) throw Error("El archivo de historial no es una base exclusiva de HexDreams.");
+      if (owner === 0 && this.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().length) throw Error("El archivo de historial no es una base exclusiva de DreamsIRC.");
       this.db.exec("PRAGMA application_id=1212438600;");
       this.db
         .exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;

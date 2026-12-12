@@ -24,11 +24,11 @@
     sortLabel = $("private-sort").closest("label"),
     list = $("network-list");
   const notifyHeader = el("div", "notify-sidebar-title");
-  notifyHeader.append(el("strong", "", "Notify"));
+  notifyHeader.append(el("strong", "", "Contactos"));
   const addUser = el("button", "icon-button", "+");
   addUser.id = "notify-add-user";
   addUser.type = "button";
-  addUser.setAttribute("aria-label", "Agregar usuario a Notify");
+  addUser.setAttribute("aria-label", "Agregar usuario a Contactos");
   addUser.onclick = () => window.addDreamsNotifyUser?.();
   notifyHeader.append(addUser);
   const separator = el("hr", "sidebar-section-divider");
@@ -48,7 +48,7 @@
     tree,
     footer,
   );
-  sidebar.setAttribute("aria-label", "Notify y conversaciones");
+  sidebar.setAttribute("aria-label", "Contactos y conversaciones");
   function node(c, kind) {
     if(DreamsConversationGroups.section(c)==='system')kind=c.kind==='server'?'server':c.kind==='private'?'service':c.kind;
     const id = active.id;
@@ -144,16 +144,17 @@
       b.type = "button";
       b.title =
         person.nick !== nick
-          ? "Seguimiento de " + person.nick + " → " + nick
+          ? "Contacto " + person.nick + " → " + nick
           : nick;
-      b.setAttribute("aria-label", "Notify " + nick + " en línea");
+      b.setAttribute("aria-label", "Contactos " + nick + " en línea");
       b.append(el('span','online-dot','●'),el('span','',nick+' · '+person.networkName));
       b.onclick = () => window.openDreamsUser?.(id, nick);
       b.oncontextmenu = (e) =>
         contextMenu.show(e, person.nick, [
           { label: "Abrir privado", action: () => choose(id, nick) },
+          { label: "Ver nicks", action: () => window.openDreamsUserNicks?.(nick,id) },
           {
-            label: "Dejar de seguir conexión",
+            label: "Quitar de Contactos",
             action: async () => {
               await window.removeDreamsNotifyEntry?.(person.list,person.nick);
               window.renderDreamsNotify();

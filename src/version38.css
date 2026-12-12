@@ -1,0 +1,8 @@
+/* The complete left panel uses the saved width, including on narrow windows. */
+body.desktop-compact #private-panel{width:var(--sidebar-width)!important;min-width:0;}
+body.desktop-compact #sidebar-resizer:not([hidden]){display:block!important;width:6px;min-width:6px;cursor:col-resize;touch-action:none;z-index:30;background:var(--border);}
+body.desktop-compact #sidebar-resizer:hover,body.desktop-compact #sidebar-resizer:focus-visible{background:var(--accent);}
+.network-switch-menu[popover]{position:fixed;inset:auto;margin:0;width:max-content;min-width:220px;max-width:calc(100vw - 16px);max-height:min(400px,70vh);overflow:auto;box-sizing:border-box;padding:5px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);box-shadow:0 8px 24px #0006;}
+.network-switch-menu button{display:block;width:100%;padding:8px 10px;text-align:left;font-size:12px;white-space:normal;overflow-wrap:anywhere;border:0;border-radius:4px;}
+.network-switch-menu button[aria-checked=true]{background:var(--raised);color:var(--accent);}
+.network-switch-menu button:hover,.network-switch-menu button:focus-visible{background:var(--raised);outline:1px solid var(--accent);}

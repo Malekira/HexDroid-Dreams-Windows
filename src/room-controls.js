@@ -109,19 +109,19 @@
   const dialog = el("dialog", "feature-dialog");
   dialog.id = "notify-dialog";
   const header = el("header", "dialog-header"),
-    title = el("h2", "", "Notify · Usuarios en línea"),
+    title = el("h2", "", "Contactos · Usuarios en línea"),
     close = el("button", "icon-button", "×");
   close.type = "button";
-  close.setAttribute("aria-label", "Cerrar Notify");
+  close.setAttribute("aria-label", "Cerrar Contactos");
   close.onclick = () => dialog.close();
   header.append(title, close);
   const body = el("div", "form-content");
   dialog.append(header, body);
   document.body.append(dialog);
-  const trigger = el("button", "small-button", "Notify");
+  const trigger = el("button", "small-button", "Contactos");
   trigger.id = "notify-button";
   trigger.type = "button";
-  trigger.setAttribute("aria-label", "Notify: usuarios en línea");
+  trigger.setAttribute("aria-label", "Contactos: usuarios en línea");
   tools.append(trigger);
   let notifyNetwork = null;
   const states = new Map(),
@@ -137,7 +137,7 @@
     return matches.filter(Boolean).map(p=>({...row,...(identities.get(p.id+'\0'+fold(row.nick))||{}),network:p.id,networkName:p.name,host:p.host,currentNick:(currentNicks.get(p.id)||{})[fold(row.nick)]||row.nick,online:online.length?true:observers.length&&observers.every(p=>(states.get(p.id)||{})[fold(row.nick)]===false)?false:null}));
   });
   window.getDreamsNotify = id => window.getDreamsNotifyRows('all').filter(r=>NotifyPolicy.applies(config,r,profile(id)||{}));
-  async function saveEntries(rows){if(rows.length>2000)throw Error('Notify admite hasta 2000 entradas.');const previous=config.settings.notifyEntries;config.settings.notifyEntries=NotifyPolicy.sanitize(rows);try{await persist();}catch(e){config.settings.notifyEntries=previous;throw e;}if(api.advanced&&config.profiles[0])await call('presence.sync',{network:config.profiles[0].id});renderList();}
+  async function saveEntries(rows){if(rows.length>2000)throw Error('Contactos admite hasta 2000 entradas.');const previous=config.settings.notifyEntries;config.settings.notifyEntries=NotifyPolicy.sanitize(rows);try{await persist();}catch(e){config.settings.notifyEntries=previous;throw e;}if(api.advanced&&config.profiles[0])await call('presence.sync',{network:config.profiles[0].id});renderList();}
   window.removeDreamsNotifyEntry=(list,nick)=>saveEntries(NotifyPolicy.entries(config).filter(r=>!(r.list===list&&fold(r.nick)===fold(nick))));
   function action(parent, text, fn) {
     const b = el("button", "secondary", text);
@@ -149,7 +149,7 @@
   window.followDreamsUser = async (id,nick) => {
     const rows=NotifyPolicy.entries(config),exists=rows.some(r=>r.list===id&&fold(r.nick)===fold(nick));
     await saveEntries(exists?rows.filter(r=>!(r.list===id&&fold(r.nick)===fold(nick))):[...rows,{nick,list:id,scope:'connection'}]);
-    notify(nick+(exists?' se quitó de Notify.':' se agregó a Notify.'));
+    notify(nick+(exists?' se quitó de Contactos.':' se agregó a Contactos.'));
   };
 
   function renderList() {
@@ -212,20 +212,20 @@
     label.append(input, document.createTextNode(text));
     body.append(label);
   }
-  function scopeSelect(value='connection'){const select=el('select');select.setAttribute('aria-label','Compartir Notify');for(const [v,text]of [['connection','Solo esta conexión'],['server','Mismo servidor'],['all','Todos los servidores']]){const o=el('option','',text);o.value=v;select.append(o);}select.value=value;return select;}
-  function listSelect(value){const select=el('select');select.setAttribute('aria-label','Lista de Notify');for(const p of [...config.profiles,{id:'all',name:'Todas'}]){const o=el('option','',p.name);o.value=p.id;select.append(o);}select.value=value;return select;}
+  function scopeSelect(value='connection'){const select=el('select');select.setAttribute('aria-label','Compartir Contactos');for(const [v,text]of [['connection','Solo esta conexión'],['server','Mismo servidor'],['all','Todos los servidores']]){const o=el('option','',text);o.value=v;select.append(o);}select.value=value;return select;}
+  function listSelect(value){const select=el('select');select.setAttribute('aria-label','Lista de Contactos');for(const p of [...config.profiles,{id:'all',name:'Todas'}]){const o=el('option','',p.name);o.value=p.id;select.append(o);}select.value=value;return select;}
   async function openNotify() {
     if (!active) {
       notify("Añadí una red primero.", true);
       return;
     }
     notifyNetwork = config.settings.notifyFilter==='active'?active.id:config.settings.notifyFilter||active.id;
-    title.textContent = "Notify";
+    title.textContent = "Contactos";
     body.replaceChildren();
     const form = el("form", "notify-add"),
       input = el("input");
     input.placeholder = "Nick a seguir";
-    input.setAttribute("aria-label", "Nick para Notify");
+    input.setAttribute("aria-label", "Nick para Contactos");
     input.maxLength = 40;
     input.required = true;
     const add = el("button", "primary", "Añadir");

@@ -133,11 +133,6 @@ test("Saving photo publication updates the active client and the profile used fo
   assert.equal(client.profile.publishPhoto, true);
 });
 
-test('Automatic portraits retain source detail and never upscale small images',async()=>{
- for(const [width,height,expected] of [[1024,512,[512,256]],[80,40,[80,40]]]){
-  const f=fixture();let resize;
-  f.client.userStates.set('alice',{account:'Alice'});
-  f.context.electron.nativeImage.createFromBuffer=()=>({isEmpty:()=>false,getSize:()=>({width,height}),resize:options=>{resize=options;return{toDataURL:()=> 'data:image/png;base64,fixture'};}});
-  await f.load();assert.deepEqual([resize.width,resize.height],expected);assert.equal(resize.quality,'best');
- }
+test('Automatic portraits defer decoding to a worker instead of blocking the IRC process',async()=>{
+ const f=fixture();f.client.userStates.set('alice',{account:'Alice'});f.context.electron.nativeImage.createFromBuffer=()=>{throw Error('No decoding on the IRC thread');};const r=await f.load();assert.equal(r.decodeInWorker,true);assert.equal(r.image,'data:image/png;base64,'+f.bytes.toString('base64'));assert.equal((await f.load()).decodeInWorker,true);assert.equal(f.requests.length,1);
 });

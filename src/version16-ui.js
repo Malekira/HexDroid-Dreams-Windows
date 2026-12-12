@@ -14,7 +14,7 @@
     general: "General",
     away: "Away",
     notice: "Notice",
-    notify: "Notify",
+    notify: "Contactos",
     notifications: "Notificaciones",
     highlight: "Resaltado",
     sound: "Sonido",
@@ -41,7 +41,7 @@
       field("notifyWhileFocused", "Avisar con la ventana activa");
       field("notifyInCurrentRoom", "Avisar también en la sala que estoy viendo");
       field("flashOnMention", "Destacar la ventana");
-      host.append(el('p','muted','Ventana activa y sala actual: se aplican a privados, menciones y Notice, tanto flotantes como de Windows. Notify se configura por separado.'));
+      host.append(el('p','muted','Ventana activa y sala actual: se aplican a privados, menciones y Notice, tanto flotantes como de Windows. Contactos se configura por separado.'));
 
       field(
         "minimizeToTray",
@@ -185,7 +185,7 @@
     }
     if (key === "notifications") {
       host.append(el('h4','','Avisos del sistema'));
-      host.append(el('p','muted','Avisos flotantes dentro de HexDreams, independientes de las notificaciones de Windows.'));
+      host.append(el('p','muted','Avisos flotantes dentro de DreamsIRC, independientes de las notificaciones de Windows.'));
       field('systemAlerts','Activar avisos del sistema');
       field('popupPrivates','Avisos flotantes de privados','checkbox',s.popupPrivates===true);
       field('popupMentions','Avisos flotantes de menciones');
@@ -216,11 +216,11 @@
       );
     }
     if(key==='notify'){
-      host.append(el('h4','','Avisos flotantes de Notify'));
-      field('popupNotifyOnline','Notify: entradas');field('popupNotifyOffline','Notify: salidas');field('popupNotifyNick','Notify: cambios de nick');
+      host.append(el('h4','','Avisos flotantes de Contactos'));
+      field('popupNotifyOnline','Contactos: entradas');field('popupNotifyOffline','Contactos: salidas');field('popupNotifyNick','Contactos: cambios de nick');
       host.append(el('h4','','Notificaciones de Windows'));
-      field('notifyPresence','Avisar cambios de conexión');field('notifyPresenceOffline','Avisar también desconexiones');field('notifyNickChanges','Avisar cambios de nick');field('notifyPrivateLog','Mostrar eventos en la ventana Notify','checkbox',s.notifyPrivateLog===true);
-      const manage=el('button','secondary','Administrar listas de Notify');manage.type='button';manage.onclick=()=>{document.getElementById('settings-dialog').close();window.openDreamsNotify?.();};host.append(manage);
+      field('notifyPresence','Avisar cambios de conexión');field('notifyPresenceOffline','Avisar también desconexiones');field('notifyNickChanges','Avisar cambios de nick');field('notifyPrivateLog','Mostrar eventos en la ventana Contactos','checkbox',s.notifyPrivateLog===true);
+      const manage=el('button','secondary','Administrar listas de Contactos');manage.type='button';manage.onclick=()=>{document.getElementById('settings-dialog').close();window.openDreamsNotify?.();};host.append(manage);
     }
     if(key==='notice'){
       host.append(el('h4','','Filtro de bots · campanita y avisos flotantes'));
@@ -260,7 +260,7 @@
       );
     }
     if (key === "sound") {
-      field("notifyPresenceSound", "Sonido de Notify");
+      field("notifyPresenceSound", "Sonido de Contactos");
       field("mentionSound", "Sonido al mencionar mi nick");
       field("privateSound", "Sonido de mensajes privados");
       field(
@@ -501,10 +501,10 @@
     if (!image) {
       image = el("img");
       image.src = "assets/logo.png";
-      image.alt = "HexDreams IRC";
+      image.alt = "DreamsIRC para Windows";
       brand.prepend(image);
     }
-    image.alt = "HexDreams IRC";
+    image.alt = "DreamsIRC para Windows";
     image.classList.add("toolbar-logo");
   }
   const editor = $("profile-realName"),
