@@ -88,15 +88,15 @@ test("A download that completes after newer metadata arrives cannot replace the 
   assert.equal((await pending).stale, true);
   assert.equal(f.context.avatarCache.size, 0);
 });
-test("An unconfigured metadata domain never starts an automatic download", async () => {
+test("Authenticated server metadata supports independent HTTPS avatar providers", async () => {
   const f = fixture();
   f.client.userStates.set("alice", {
     account:"Alice",
     metadata: { avatar: "https://unconfigured.example/photo.png" },
     avatarVersion: 1,
   });
-  assert.equal((await f.load()).blocked, true);
-  assert.equal(f.requests.length, 0);
+  assert.ok((await f.load()).image);
+  assert.deepEqual(f.requests,["https://unconfigured.example/photo.png"]);
 });
 test("Saving photo publication updates the active client and the profile used for automatic reconnect", async () => {
   const p = {

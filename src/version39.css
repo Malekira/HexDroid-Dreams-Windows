@@ -1,0 +1,30 @@
+/* Contactos: el encabezado permanece visible y la lista tiene su propio scroll. */
+#users-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#users-panel[hidden]{display:none}
+#users-panel .users-heading{flex:none;display:flex;align-items:center;gap:6px}
+#contacts-collapse{margin-left:auto;flex:none;width:26px;height:26px;padding:0}
+#user-list{min-height:0;overflow-y:auto;flex:1}
+#users-panel.contacts-collapsed{padding:4px}
+#users-panel.contacts-collapsed>:not(.users-heading){display:none!important}
+#users-panel.contacts-collapsed .users-heading>:not(#contacts-collapse){display:none}
+#users-panel.contacts-collapsed .users-heading{padding:0;justify-content:center}
+
+.mdi-users.contacts-collapsed{padding:4px;overflow:hidden}
+.mdi-users.contacts-collapsed>:not(.contacts-collapse){display:none!important}
+.mdi-users .contacts-collapse{margin-left:auto;width:26px;height:26px;padding:0}
+
+.sidebar-footer.has-network-unread{background:color-mix(in srgb,var(--accent) 22%,var(--surface));box-shadow:inset 3px 0 var(--accent)}
+.sidebar-footer.has-network-unread>.avatar{box-shadow:0 0 0 2px var(--accent),0 0 10px var(--accent)}
+.sidebar-footer.has-network-mentions{background:color-mix(in srgb,#ed66b8 24%,var(--surface));box-shadow:inset 3px 0 #ed66b8}
+.sidebar-footer.has-network-mentions>.avatar{box-shadow:0 0 0 2px #ed66b8,0 0 12px #ed66b8}
+.network-switch-menu .has-network-mentions{color:#ed66b8;font-weight:600}
+
+.message-image{display:block;max-width:min(320px,100%);max-height:320px;object-fit:contain}
+.message-video{display:block;width:360px;max-width:100%;aspect-ratio:16/9;border:0;border-radius:5px}
+.message-audio{display:block;width:300px;max-width:100%;height:42px}
+
+#contacts-height-resizer{flex:none;height:8px;min-height:8px;margin:3px 8px;border:0;border-top:3px double var(--border);cursor:row-resize;touch-action:none}
+#contacts-height-resizer:hover,#contacts-height-resizer:focus-visible{border-color:var(--accent);outline:none}
+.notify-sidebar-title:has(.contacts-height-toggle){grid-template-columns:minmax(0,1fr) minmax(45px,90px) 22px 22px!important}
+.contacts-height-toggle{width:22px;height:22px;padding:0}
+@container(max-width:180px){.notify-sidebar-title:has(.contacts-height-toggle){grid-template-columns:minmax(0,1fr) 22px 22px!important}.notify-sidebar-title:has(.contacts-height-toggle) #notify-network-filter{grid-column:1/-1;grid-row:2}}

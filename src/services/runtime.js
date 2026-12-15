@@ -748,7 +748,7 @@ class Runtime {
   }
   resolvePhoto(id,nick,options={}){
     const client=this.sessions.get(id),p=this.getConfig().profiles.find(p=>p.id===id),own=require('../irc').fold(client?.nick||p?.nick||'')===require('../irc').fold(nick),state=client?.userStates?.get(require('../irc').fold(nick))||{};
-    return{...require('./avatar-policy').resolveAvatar({state,nick,template:own&&p?.photoUrl||this.getConfig().settings.avatarUrlTemplate,...options}),client,version:state.avatarVersion||0};
+    return{...require('./avatar-policy').resolveAvatar({state,nick,host:p?.host,template:own&&p?.photoUrl||this.getConfig().settings.avatarUrlTemplate,...options}),client,version:state.avatarVersion||0};
   }
   async action(name, data = {}) {
     const id = data.network,
@@ -1301,7 +1301,7 @@ class Runtime {
         if(this.backupBusy)throw Error('Ya hay un respaldo en curso.');this.backupBusy=true;
         let backup;const progress=value=>this.emit(null,'backup-progress',{operationId:data.operationId,...value});
         try{
-        const file=await this.pick({filters:[{name:'Respaldo DreamsIRC para Windows',extensions:['hdb','json']}]});if(!file)return{cancelled:true};
+        const file=await this.pick({filters:[{name:'Respaldo DreamsIRC Windows',extensions:['hdb','json']}]});if(!file)return{cancelled:true};
         progress({phase:'Leyendo y validando respaldo',percent:0});
         backup=await require('./backup-stream').prepareFile(file,data.password,progress);
         const selectedSections=require('./config-selection').selection(data.sections);
@@ -1497,12 +1497,24 @@ class Runtime {
           ))
         )
           return { cancelled: true };
+        const media=require('../message-media').describe(u.toString(),data.tags);
+        if(media?.kind==='youtube')return{embed:'https://www.youtube-nocookie.com/embed/'+media.id};
         const r = await this.web.request(u.toString(), {
           domains: [u.hostname],
-          maxBytes: 5242880,
+          maxBytes: media&&['audio','video'].includes(media.kind)?26214400:5242880,
         });
         if (r.status !== 200) throw new Error("Respuesta HTTP " + r.status);
         const mime = imageMime(r.body);
+        if(!mime&&media&&['audio','video'].includes(media.kind)){
+          const bytes=r.body;let type;
+          if(bytes.subarray(0,4).toString()==='OggS')type=media.kind==='audio'?'audio/ogg':'video/ogg';
+          else if(bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])))type=media.kind==='audio'?'audio/webm':'video/webm';
+          else if(bytes.subarray(4,8).toString()==='ftyp')type=media.kind==='audio'?'audio/mp4':'video/mp4';
+          else if(bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WAVE')type='audio/wav';
+          else if(bytes.subarray(0,3).toString()==='ID3'||bytes.length>2&&bytes[0]===255&&(bytes[1]&224)===224)type='audio/mpeg';
+          if(!type)throw Error('El enlace no devolvió audio o video compatible.');
+          return{media:'data:'+type+';base64,'+bytes.toString('base64'),kind:media.kind};
+        }
         let cacheId;
         if (mime) {
           cacheId = require("node:crypto").randomUUID();

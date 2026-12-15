@@ -52,7 +52,7 @@ function applySettings() {
   }
   $('private-sort').value = s.privateSort;
   for (const [id,key] of [['font','fontSize'],['sidebar','sidebarWidth'],['usersWidth','usersWidth'],['fontFamily','fontFamily'],['ownNickColor','ownNickColor']]) $('setting-' + id).value = String(s[key]);
-  for (const key of ['compact','timestamps','showPrivates','showUsers','showTopic','showEvents','eventShowHost','autoScroll']) $('setting-' + key).checked = s[key];
+  for (const key of ['compact','timestamps','showPrivates','showUsers','usersCollapsed','showTopic','showEvents','eventShowHost','autoScroll']) $('setting-' + key).checked = s[key];
   applyConversationUsers();
 }
 function captureConversation() {
@@ -70,6 +70,7 @@ function choose(id,target,focus = true) {
 let activityTimer;
 function applyDelivery(message,event){message.pending=false;message.failed=event.failed===true;message.deliveryError=event.text||'';if(event.messageId)message.messageId=event.messageId;}
 function addMessage(id,target,message) {
+  if(network(id).closedRooms?.has(fold(target)))return;
   workspace.active = active;
   if (!config.settings.autoScroll && !message.own && active?.id === id && fold(active.target) === fold(target)) conversation(id,target).follow = false;
   const inserted=workspace.addMessage(id,target,message),delivery=network(id).deliveryStates?.get(message.clientId);if(delivery)applyDelivery(inserted,delivery);clearTimeout(activityTimer);activityTimer=setTimeout(renderTabs,4100);
@@ -99,12 +100,14 @@ function renderSidebar() {
 function renderTabs() { $('room-tabs').hidden = true; }
 async function closeConversation(id, target) {
   const c = conversation(id, target);
+  const closedRooms=network(id).closedRooms??=new Set();
+  if(c.kind==='channel')closedRooms.add(fold(target));
   if(c.kind==='server'&&network(id).state!=='disconnected'){notify('Desconecta la red antes de cerrar Status.',true);return;}
   if (c.joined && network(id).state === 'connected') {
-    const result = await api.send({ id, target, text: '/part' }); if (result?.error) { notify(result.error, true); return; }
+    const result = await api.send({ id, target, text: '/part' }); if (result?.error) { closedRooms.delete(fold(target));notify(result.error, true); return; }
   }
   if(c.kind==='private'&&api.advanced)api.advanced('script.mirc.queryClosed',{network:id,target}).catch(()=>{});
-  if(c.kind==='server'){const n=network(id);n.conversations.clear();n.lastTarget='*';window.closeDreamsNetworkWindows?.(id);if(active?.id===id){active=null;workspace.active=null;$('message-input').value='';selectedMessages.clear();}render();persist().catch(()=>{});return;}
+  if(c.kind==='server'){const n=network(id);for(const room of n.conversations.values())if(room.kind==='channel')closedRooms.add(fold(room.name));n.conversations.clear();n.lastTarget='*';window.closeDreamsNetworkWindows?.(id);if(active?.id===id){active=null;workspace.active=null;$('message-input').value='';selectedMessages.clear();}render();persist().catch(()=>{});return;}
   const cWasActive = active?.id === id && fold(active.target) === fold(target);
   network(id).conversations.delete(fold(target));
   if(cWasActive){active=null;workspace.active=null;if(c.kind!=='server')choose(id,'*');else{$('message-input').value='';render();}}else render();
@@ -292,14 +295,13 @@ function messageRow(id, c, m, context) {
     if(m.action){const action=el('span','action-text');DreamsFormatting.render(action,m.text,context.background);const prefix=el('span','action-prefix',(config.settings.actionPrefix??'*')+' '),actionNick=el('span','action-nick',m.nick+' ');actionNick.style.color=nick.style.color||getComputedStyle($("messages")).getPropertyValue(m.own?"--room-own":"--text").trim()||context.foreground;body.replaceChildren(prefix,actionNick,action);const color=config.settings.actionColor;if(color){body.style.color=DreamsFormatting.readableColor(color,context.background);for(const span of body.querySelectorAll('.action-text span'))span.style.color='inherit';}body.style.fontWeight=config.settings.actionStyle?.includes('bold')?'700':'';body.style.fontStyle=config.settings.actionStyle?.includes('italic')?'italic':'';}
     content.append(header, body);
     if (api.advanced && config.settings.mediaEnabled !== false) {
-      for (const url of m.text.match(
-        /https:\/\/[^\s<>]+\.(?:png|jpe?g|gif|webp|bmp|avif)(?:\?[^\s<>]*)?/gi,
-      ) || []) {
-        const preview = el("button", "message-media", "Cargar imagen");
-        preview.onclick = () => window.previewDreamsMedia?.(url);
+      for (const media of DreamsMessageMedia.fromMessage(m.text,m.tags)) {
+        const preview=el('button','message-media',media.label);
+        preview.onclick=()=>window.previewDreamsMedia?.(media.url,{container:content,tags:m.tags,button:preview});
         content.append(preview);
       }
     }
+
     if (m.pending)
       content.append(
         el("small", "delivery-state", "Pendiente de confirmación"),
@@ -566,7 +568,7 @@ function renderHeader() {
   applyComposerStyle();
   const p = profile(active?.id||selectedNetworkId||config.profiles[0]?.id), n = p && network(p.id), c = selected();
   const connection = n?.state !== 'disconnected' && n?.connection || p;
-  $('conversation-title').textContent = c ? c.name === '*' ? 'Status' : c.kind==='queries'?'Comandos':c.kind==='notify'?'Eventos':c.kind==='notices'?'NOTICE':c.name : 'Bienvenido a DreamsIRC para Windows';
+  $('conversation-title').textContent = c ? c.name === '*' ? 'Status' : c.kind==='queries'?'Comandos':c.kind==='notify'?'Eventos':c.kind==='notices'?'NOTICE':c.name : 'Bienvenido a DreamsIRC Windows';
   $('channel-symbol').textContent = c ? c.name === '*' ? '◈' : /^[#&+!]/.test(c.name) ? '#' : '◌' : '✦';
   $('conversation-subtitle').hidden = !config.settings.showTopic || c?.kind !== 'channel' || !c.topic;
   const topicDivider=$('topic-height-resizer');if(topicDivider)topicDivider.hidden = $('conversation-subtitle').hidden;
@@ -586,9 +588,10 @@ function renderHeader() {
   $('transport-label').textContent = p ? (connection.tls ? n.state === 'connected' ? '◈ TLS verificado' : '◈ TLS activado' : '⚠ Conexión sin cifrar') : 'IRC · Tu próximo espacio';
   const connected = [...networks.values()].filter(n => n.state === 'connected').length;
   const ownAvatar=document.querySelector('.sidebar-footer>.avatar');const selfPhoto=n?avatarFor(p.id,n.nick):null;if(selfPhoto){const img=el('img');img.src=selfPhoto;img.alt='Tu foto en '+p.name;ownAvatar.replaceChildren(img);}else ownAvatar.textContent='H';
+  window.refreshDreamsNetworkActivity?.();
   $('self-nick').textContent = n?.nick || 'Tu espacio IRC'; $('connection-summary').textContent = connected ? `${connected} ${connected === 1 ? 'red conectada' : 'redes conectadas'}` : 'Sin conexión';
   for (const id of ['global-status','footer-dot']) $(id).className = 'status-dot' + (connected ? ' online' : n?.state === 'connecting' ? ' connecting' : '');
-  $('footer-info').textContent = p ? `${connection.host}:${connection.port} · Usuarios: ${c?.users.length || 0} · ${connection.tls ? 'TLS' : 'TCP'}` : 'DreamsIRC para Windows ' + appVersion;
+  $('footer-info').textContent = p ? `${connection.host}:${connection.port} · Usuarios: ${c?.users.length || 0} · ${connection.tls ? 'TLS' : 'TCP'}` : 'DreamsIRC Windows ' + appVersion;
   $('first-unread').disabled = !c?.firstUnreadId;
   $('new-messages').hidden = !c || c.follow || !c.unread;
   $('footer-status').textContent = n?.state === 'connecting' ? `Conectando a ${p.name}…` : connected ? `${connected} ${connected === 1 ? 'red conectada' : 'redes conectadas'}${p ? ' · ' + p.name : ''}` : 'Listo para conectar';
@@ -596,7 +599,7 @@ function renderHeader() {
 function render(preserveScroll = false) { pruneMessageRows();renderSidebar(); renderTabs(); renderHeader(); renderMessages(preserveScroll); renderUsers();window.loadDreamsAvatars?.();window.refreshDreamsUserPhoto?.(); }
 function scheduleRender() { if (!framePending) { framePending = true; requestAnimationFrame(() => { framePending = false; render(true); }); } }
 function conversationShowsUsers(c=selected()){return !!c&&(c.kind==='channel'||c.profileVisible)&&(c.showUsers??config.settings.showUsers)!==false;}
-function applyConversationUsers(){const visible=conversationShowsUsers(),sizes=DreamsWorkspace.panelSizes(innerWidth,{...config.settings,showUsers:visible});document.documentElement.style.setProperty('--sidebar-width',sizes.left+'px');document.documentElement.style.setProperty('--users-width',sizes.right+'px');$('users-panel').hidden=$('users-resizer').hidden=!visible;$('users-toggle').disabled=(selected()?.kind==='server'&&!selected()?.profileVisible)||!selected();$('users-toggle').setAttribute('aria-pressed',String(visible));$('users-toggle').setAttribute('aria-label',(visible?'Ocultar':'Mostrar')+' usuarios');}
+function applyConversationUsers(){const collapsed=config.settings.usersCollapsed===true;$('users-panel').classList.toggle('contacts-collapsed',collapsed);$('contacts-collapse').textContent=collapsed?'‹':'›';$('contacts-collapse').setAttribute('aria-label',collapsed?'Expandir Contactos':'Minimizar Contactos');$('contacts-collapse').setAttribute('aria-expanded',String(!collapsed));const visible=conversationShowsUsers(),sizes=DreamsWorkspace.panelSizes(innerWidth,{...config.settings,showUsers:visible});document.documentElement.style.setProperty('--sidebar-width',sizes.left+'px');document.documentElement.style.setProperty('--users-width',sizes.right+'px');$('users-panel').hidden=$('users-resizer').hidden=!visible;$('users-toggle').disabled=(selected()?.kind==='server'&&!selected()?.profileVisible)||!selected();$('users-toggle').setAttribute('aria-pressed',String(visible));$('users-toggle').setAttribute('aria-label',(visible?'Ocultar':'Mostrar')+' usuarios');}
 function togglePanel(key) { if(key==='showUsers'&&selected()){if(selected().kind==='server'&&!selected().profileVisible)return;selected().showUsers=!conversationShowsUsers();applyConversationUsers();render();return;}config.settings[key] = !config.settings[key]; applySettings(); persist().catch(() => {}); }
 function goLatest() {
   const c = selected(); if (!c) return;
@@ -749,7 +752,7 @@ function openNetwork(id) {
   const p = id && profile(id); $('network-form').reset(); $('profile-id').value = p?.id || '';
   $('network-dialog-title').textContent = p ? 'Editar red' : 'Añadir una red';
   for (const key of ['name','host','nick','port','alternateNick']) $('profile-' + key).value = p?.[key] ?? (key === 'port' ? 6697 : '');
-  $('profile-publishPhoto').checked=p?.publishPhoto!==false;$('profile-photoUrl').value=p?.photoUrl||'https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png';$('profile-username').value=p?.username||p?.nick||'';$('profile-realName').value=p?.realName||'DreamsIRC para Windows';$('profile-commandDelay').value=p?.commandDelay||1000;editingPhoto=p?.photo||'';updatePhotoPreview();$('profile-commands').value=(p?.commands||[]).join('\n');
+  $('profile-publishPhoto').checked=p?.publishPhoto!==false;$('profile-photoUrl').value=p?.photoUrl||'https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png';$('profile-username').value=p?.username||p?.nick||'';$('profile-realName').value=p?.realName||'DreamsIRC Windows';$('profile-commandDelay').value=p?.commandDelay||1000;editingPhoto=p?.photo||'';updatePhotoPreview();$('profile-commands').value=(p?.commands||[]).join('\n');
   if(p&&api.advanced){const currentId=p.id,initialCommands=$('profile-commands').value;api.advanced('network.commands.get',{network:p.id}).then(r=>{if($('profile-id').value===currentId&&$('profile-commands').value===initialCommands&&r.commands)$('profile-commands').value=r.commands.join('\n');}).catch(e=>notify(e.message,true));}
   for(const key of ['ownNickColor','textColor'])$('profile-'+key).value=p?.[key]||config.settings.ownNickColor||'#c0adf1';$('profile-textStyle').value=p?.textStyle||'normal';$('profile-customText').checked=!!(p?.textColor||p?.textStyle);
   $('profile-channels').value = p?.channels.join(', ') || ''; $('profile-tls').checked = p?.tls ?? true; $('profile-password').value = ''; $('network-error').textContent = '';
@@ -771,7 +774,7 @@ function openJoin() {
 function info(title, lines) {
   $('info-title').textContent = title; $('info-content').replaceChildren();
   for (const line of lines) $('info-content').append(el('p', 'info-lines', line));
-  if(title==='DreamsIRC para Windows'){const logo=el('img','about-logo');logo.src='assets/logo.png';logo.alt='DreamsIRC para Windows';$('info-content').prepend(logo,el('h2','about-credit','By DramatiiK Dreams'));}
+  if(title==='DreamsIRC Windows'){const logo=el('img','about-logo');logo.src='assets/logo.png';logo.alt='DreamsIRC Windows';$('info-content').prepend(logo,el('h2','about-credit','By DramatiiK Dreams'));}
   $('info-dialog').showModal();
 }
 const actions = {
@@ -785,7 +788,7 @@ const actions = {
   connection: () => toggleConnection(), join: () => openJoin(),
   logs: async () => { const r = await api.logs(); if (r?.error) notify(r.error, true); }, quit: () => api.quit(),
   help: () => info('Comandos y atajos', ['/join #sala · /part · /nick apodo · /me acción', '/msg apodo mensaje · /whois apodo · /topic texto · /quit', 'Para enviar un mensaje que empieza por /, escribe // al principio.', 'Ctrl+N: nueva red · Ctrl+J: entrar en sala · Ctrl+U: ocultar usuarios · Ctrl+,: configuración.', 'Las salas y privados se abren desde el árbol izquierdo. Arrastra el borde izquierdo de la conversación para ajustar la barra lateral.']),
-  about: () => info('DreamsIRC para Windows', ['Versión ' + (appVersion) + ' · Cliente IRC para Windows.', 'Cliente de escritorio con IRCv3, autenticación SASL, historial opcional, DCC, cifrado y scripts .hex.', 'Las funciones dependen de las capacidades de cada servidor. Revisa Herramientas para configurarlas.'])
+  about: () => info('DreamsIRC Windows', ['Versión ' + (appVersion) + ' · Cliente IRC para Windows.', 'Cliente de escritorio con IRCv3, autenticación SASL, historial opcional, DCC, cifrado y scripts .hex.', 'Las funciones dependen de las capacidades de cada servidor. Revisa Herramientas para configurarlas.'])
 };
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
@@ -857,7 +860,7 @@ $('messages').addEventListener('scroll',() => {
   c.scrollTop = list.scrollTop; c.follow = list.scrollHeight - list.scrollTop - list.clientHeight < 70;
   if (c.follow) { c.unread = 0; c.mentions = 0; $('new-messages').hidden = true; }
 });
-for (const key of ['compact','timestamps','showPrivates','showUsers','showTopic','showEvents','eventShowHost','autoScroll']) $('setting-' + key).onchange = () => { config.settings[key] = $('setting-' + key).checked;if(key==='showUsers'&&selected())delete selected().showUsers;applySettings(); render(); persist().catch(() => {}); };
+for (const key of ['compact','timestamps','showPrivates','showUsers','usersCollapsed','showTopic','showEvents','eventShowHost','autoScroll']) $('setting-' + key).onchange = () => { config.settings[key] = $('setting-' + key).checked;if(key==='showUsers'&&selected())delete selected().showUsers;applySettings(); render(); persist().catch(() => {}); };
 for (const [id,key,numeric] of [['font','fontSize',true],['fontFamily','fontFamily',false],['ownNickColor','ownNickColor',false],['sidebar','sidebarWidth',true],['usersWidth','usersWidth',true]]) {
   const node = $('setting-' + id); node.oninput = () => { config.settings[key] = numeric ? Number(node.value) : node.value; applySettings(); };
   node.onchange = () => { config.settings[key] = numeric ? Number(node.value) : node.value; applySettings(); persist().catch(() => {}); };
@@ -873,9 +876,12 @@ document.addEventListener('keydown',e => {
   Promise.resolve(actions[action]()).catch(error => notify(error.message,true));
 });
 $('room-tabs').addEventListener('keydown',e => { if (['ArrowLeft','ArrowRight'].includes(e.key) && e.target.getAttribute('role') === 'tab') { e.preventDefault(); cycleChannel(e.key === 'ArrowLeft' ? -1 : 1); $('room-tabs [aria-selected=true]')?.focus(); } });
+$('contacts-collapse').onclick=()=>{config.settings.usersCollapsed=!config.settings.usersCollapsed;applySettings();render();persist().catch(()=>{});};
 api.onEvent(event => {
   if (!profile(event.id)) return;
   const n = network(event.id), id = event.id;
+  if(event.type==='join-request'){n.closedRooms?.delete(fold(event.target));return;}
+  if(n.closedRooms?.has(fold(event.target||''))&&['message','users','topic','modes','channel','room-event','clones'].includes(event.type))return;
   switch (event.type) {
     case 'status':
       n.state = event.state; if (event.nick) n.nick = event.nick; if (event.connection) n.connection = event.connection;

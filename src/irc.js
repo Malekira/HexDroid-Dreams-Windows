@@ -51,7 +51,7 @@ class IrcClient extends EventEmitter {
       this.socket.setTimeout(0);
       if (this.password) this.sendRaw(`PASS ${this.password}`);
       this.password = '';
-      this.sendRaw(`NICK ${this.nick}`); this.sendRaw(`USER ${this.nick} 0 * :DreamsIRC para Windows`);
+      this.sendRaw(`NICK ${this.nick}`); this.sendRaw(`USER ${this.nick} 0 * :DreamsIRC Windows`);
       this.registrationTimer = setTimeout(() => this.fail('El servidor no completó el registro IRC en 30 segundos.'), 30000);
       this.registrationTimer.unref();
     };
@@ -83,6 +83,8 @@ class IrcClient extends EventEmitter {
     if (!this.socket || this.socket.destroyed || !this.socket.writable) throw new Error('La red no está conectada.');
     if (Buffer.byteLength(line, 'utf8') > 510) throw new Error('Mensaje demasiado largo para IRC (máximo 510 bytes por línea).');
     this.socket.write(line + '\r\n');
+    const requestedJoin=/^JOIN\s+:?([^ ]+)/i.exec(line);
+    if(requestedJoin)for(const target of requestedJoin[1].split(','))if(/^[#&+!]/.test(target))this.emit('join-request',{target});
   }
   sendMessage(target, text, action = false) {
     if (!this.ready) throw new Error('Espera a que termine la conexión.');

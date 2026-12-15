@@ -273,7 +273,7 @@
             ? DreamsThemes.purpleLight
             : { customColors: {}, roomAppearance: {} });
       preview.textContent =
-        "DreamsIRC para Windows · Sala\nNora: Vista previa de mensajes\nTuNick: ¡Hola!";
+        "DreamsIRC Windows · Sala\nNora: Vista previa de mensajes\nTuNick: ¡Hola!";
       preview.style.background =
         t.roomAppearance?.background ||
         t.customColors?.bg ||

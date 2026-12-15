@@ -225,7 +225,7 @@ class TextLogs {
         const clean = (value) =>
           plain(String(value || "")).replace(/[\r\n]/g, " ");
         const header =
-          "\ufeffDreamsIRC para Windows — Historial de conversación\r\nRed: " +
+          "\ufeffDreamsIRC Windows — Historial de conversación\r\nRed: " +
           clean(profile.name || profile.host || profile.id) +
           "\r\n" +
           {

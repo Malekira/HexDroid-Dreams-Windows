@@ -52,7 +52,7 @@ test('Local IRC workflow registers, joins, answers PING, receives users, chats a
   for (const type of ['status','message','users','channel','topic','nick']) client.on(type, data => events.push({ type, ...data }));
   client.on('problem', p => problems.push(p)); client.connect();
   await waitFor(() => events.some(e => e.type === 'message' && e.text === 'private hello'));
-  assert.ok(received.includes('NICK Dreamer')); assert.ok(received.includes('USER Dreamer 0 * :DreamsIRC para Windows'));
+  assert.ok(received.includes('NICK Dreamer')); assert.ok(received.includes('USER Dreamer 0 * :DreamsIRC Windows'));
   assert.ok(received.includes('PONG :keepalive'));
   assert.ok(events.some(e => e.type === 'users' && e.users.includes('@Alice')));
   assert.ok(events.some(e => e.type === 'topic' && e.text === 'Welcome to Dreams'));
@@ -88,3 +88,14 @@ test('TLS exposes a certificate for approval, sends no identity before trust and
  const changed=new IrcClient(p,{tlsPin:{...cert,fingerprint:'0'.repeat(64),host:p.host,port:p.port}});clients.push(changed);const replacement=once(changed,'certificate');changed.connect();assert.match((await replacement)[0].reason,/cambió/);await waitFor(()=>changed.socket===null);assert.equal(changed.tlsAccepted,false);
 });
 test('Channel events retain ident and host without adding masks to the user list',()=>{const c=new IrcClient({host:'localhost',port:6667,tls:false,nick:'Me',channels:[]}),events=[];c.on('channel',e=>events.push(e));c.receive(Buffer.from(':Alice!ident@visible.example JOIN :#room\r\n:Alice!ident@visible.example PART #room :Hasta luego\r\n:Alice!ident@visible.example JOIN :#room\r\n:Alice!ident@visible.example QUIT :Desconexión\r\n'));assert.equal(events.length,4);for(const e of events){assert.equal(e.ident,'ident');assert.equal(e.host,'visible.example');assert.equal(e.nick,'Alice');}assert.equal(events[1].reason,'Hasta luego');assert.equal(events[3].reason,'Desconexión');});
+
+
+test('Outgoing JOIN signals explicit intent while incoming JOIN does not',()=>{
+ const client=new IrcClient(profile),requested=[];
+ client.socket={writable:true,destroyed:false,write:()=>{}};
+ client.on('join-request',data=>requested.push(data.target));
+ client.sendRaw('JOIN #one,#two secret');
+ assert.deepEqual(requested,['#one','#two']);
+ client.handle(parseLine(':Dreamer!user@host JOIN :#late'));
+ assert.deepEqual(requested,['#one','#two']);
+});

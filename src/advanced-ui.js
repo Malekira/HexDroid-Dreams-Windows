@@ -755,10 +755,15 @@
     500,
   );
   function showScript(event) { window.showDreamsScriptView(event,call); }
-  window.previewDreamsMedia = async (url) => {
+  window.previewDreamsMedia = async (url, options={}) => {
     try {
-      const result = await call("media.preview", { url });
+      const result = await call("media.preview", { url,tags:options.tags });
       if (result.cancelled) return;
+      let player;
+      if(result.embed){player=el('iframe','message-video');player.src=result.embed;player.title='Video de YouTube';player.referrerPolicy='strict-origin-when-cross-origin';player.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');player.allow='fullscreen; encrypted-media';player.allowFullscreen=true;}
+      else if(result.media){player=el(result.kind==='audio'?'audio':'video','message-'+result.kind);player.controls=true;player.preload='metadata';player.src=result.media;}
+      else if(result.image&&options.container){player=el('img','message-image');player.src=result.image;player.alt='Imagen del mensaje';}
+      if(player&&options.container){options.container.append(player);options.button?.remove();return;}
       const popup = el("dialog", "image-dialog"),
         head = el("header", "dialog-header"),
         title = el("h2", "", "Imagen"),
@@ -769,7 +774,8 @@
         popup.remove();
       };
       head.append(title, close);
-      if (result.image) {
+      if(player)content.append(player);
+      else if (result.image) {
         const image = el("img");
         image.src = result.image;
         image.alt = "Imagen solicitada";

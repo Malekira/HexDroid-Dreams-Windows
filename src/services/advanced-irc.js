@@ -112,7 +112,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         ? require("./avatar-policy").resolveAvatar({
             nick: this.nick,
             state:this.userStates.get(fold(this.nick))||{},
-            explicit: this.ownAvatarTemplate,
+            explicit: this.profile.photoUrl||require("./avatar-policy").providerAvatar(this.profile.host,(this.userStates.get(fold(this.nick))||{}).account||this.nick,Date.now())||this.ownAvatarTemplate,
             refresh: true,
           }).url || ""
         : "";
@@ -489,6 +489,8 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         throw new Error("La red no está conectada.");
       if(outgoing)this.background.activity();
       this.socket.write(Buffer.concat([b, Buffer.from("\r\n")]));
+      const requestedJoin=/^JOIN\s+:?([^ ]+)/i.exec(command);
+      if(requestedJoin)for(const target of requestedJoin[1].split(","))if(/^[#&+!]/.test(target))this.emit("join-request",{target});
       this.presence.observe(command);
       this.emit("protocol", {
         direction: "out",

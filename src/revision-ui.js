@@ -213,7 +213,7 @@
       const environment = el(
         "div",
         "theme-preview-environment",
-        "DreamsIRC para Windows · Salas · Privados",
+        "DreamsIRC Windows · Salas · Privados",
       );
       environment.style.background =
         draft.roomAppearance.windowBackground || draft.customColors.sidebar ||

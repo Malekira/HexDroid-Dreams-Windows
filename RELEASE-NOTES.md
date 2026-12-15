@@ -1,3 +1,16 @@
+# DreamsIRC Windows 0.40.0-beta.39
+
+- Fotos por red: proveedor VicioChat basado en MD5 de la cuenta autenticada en minúsculas. Las URLs HTTPS publicadas mediante IRC METADATA admiten proveedores independientes. Se mantienen la asociación por cuenta, el aislamiento por red, el borrado de avatar y la carga en segundo plano.
+- Multimedia: reconoce grabaciones con la etiqueta de voz de VicioChat y enlaces de audio, video, GIF e imágenes/stickers. Reproducción en el mensaje tras pulsar el control; sin autoplay. YouTube usa un reproductor con privacidad mejorada. Las descargas validan formato, tamaño y destinos públicos.
+- Selector inferior: resalta mensajes pendientes de otras redes; las menciones reciben un color destacado. El desplegable incluye los contadores por red y el aviso se limpia al leer.
+- Contactos izquierdo: las rayitas divisoras permiten cambiar su altura con ratón o teclado; botón para compactar/restaurar y tamaño guardado.
+- Panel derecho Contactos: minimizar/restaurar en una columna estrecha, lista con scroll y preferencia guardada en configuración.
+- Salas cerradas: eventos tardíos de mensajes, usuarios, topic y JOIN no vuelven a abrirlas. Una solicitud real de JOIN permite reabrirlas, incluido autojoin al reconectar.
+- Nombre visible y metadatos de producto: DreamsIRC Windows. Se conservan las rutas de datos existentes.
+- AGENTS.md documenta que los cambios requieren una orden explícita del usuario.
+
+El nuevo logo enviado como imagen en la conversación todavía no se incorporó: falta el archivo PNG descargable. Se mantiene el recurso existente.
+
 # DreamsIRC para Windows 0.40.0-beta.38
 
 Implementación de todos los pendientes anotados:

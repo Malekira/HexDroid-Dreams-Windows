@@ -15,7 +15,7 @@ test('Avatar resolution prioritizes metadata, handles removal, and versions the 
  assert.equal(resolveAvatar({state:{account:'Alice',legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
  assert.equal(resolveAvatar({state:{account:'ALIce'},nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/avatar/Chat/ALIce.png?v=2');
  assert.notEqual(resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:120000}).url,resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:180000}).url);
- assert.equal(resolveAvatar({nick:'Alice',template,state:{account:'Alice',metadata:{avatar:'https://unconfigured.example/photo.png'}},automatic:true}).blocked,true);
+ assert.equal(resolveAvatar({nick:'Alice',template,state:{account:'Alice',metadata:{avatar:'https://unconfigured.example/photo.png'}},automatic:true}).url,'https://unconfigured.example/photo.png');
 });
 test('Web GECOS metadata is not displayed as an encoded real name; ordinary names are preserved',()=>{
  const {displayRealName}=require('../src/services/avatar-policy');
@@ -30,4 +30,14 @@ test('Message thumbnail loading is independent of user-list photos and still hon
  settings.showMessageAvatars=false;assert.equal((await Runtime.prototype.action.call(context,'avatar.load',{network:'net',nick:'Alice'})).disabled,true);assert.equal(calls,1);
  settings.showMessageAvatars=true;settings.mediaEnabled=false;assert.equal((await Runtime.prototype.action.call(context,'avatar.load',{network:'net',nick:'Alice'})).disabled,true);
  assert.equal(validateSettings({showMessageAvatars:false}).showMessageAvatars,false);
+});
+
+test('VicioChat resolves authenticated account hashes independently of visible nick and other networks',()=>{
+ const crypto=require('node:crypto'),account='DramatiiK';
+ const options={host:'irc.viciochat.org',nick:'NoToy',state:{account},automatic:true,now:60000};
+ const result=resolveAvatar(options);assert.equal(result.source,'provider');assert.equal(result.url,'https://www.viciochat.org/auth/assets/uploads/users/'+crypto.createHash('md5').update(account.toLowerCase()).digest('hex')+'?v=1');
+ assert.equal(resolveAvatar({...options,nick:'Otro'}).url,result.url);
+ assert.equal(resolveAvatar({...options,state:{}}).url,null);
+ assert.equal(resolveAvatar({...options,host:'irc.other.example'}).url,null);
+ assert.equal(resolveAvatar({...options,state:{account,metadata:{avatar:''}}}).url,null);
 });

@@ -533,12 +533,17 @@
       users.style.width = users.style.flexBasis =
         DreamsWorkspace.panelSizes(innerWidth, { ...s, showUsers: true })
           .right + "px";
-      users.setAttribute("aria-label", "Usuarios de " + c.name);
+      users.setAttribute("aria-label", "Contactos de " + c.name);
+      users.classList.toggle("contacts-collapsed",s.usersCollapsed===true);
+      const collapseButton=el("button","icon-button contacts-collapse",s.usersCollapsed?"‹":"›");
+      collapseButton.setAttribute("aria-label",s.usersCollapsed?"Expandir Contactos":"Minimizar Contactos");
+      collapseButton.onclick=()=>{activate(w);config.settings.usersCollapsed=!config.settings.usersCollapsed;applySettings();render();persist().catch(()=>{});};
+      users.append(collapseButton);
       users.append(
         el(
           "div",
           "mdi-users-title",
-          c.kind === "private" ? "Usuario" : "Usuarios · " + c.users.length,
+          c.kind === "private" ? "Contacto" : "Contactos · " + c.users.length,
         ),
       );
       const search = el("input");

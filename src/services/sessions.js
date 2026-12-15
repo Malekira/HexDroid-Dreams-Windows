@@ -47,6 +47,7 @@ class SessionManager extends EventEmitter {
       "status",
       "connection-error",
       "message",
+      "join-request",
       "users",
       "channel",
       "nick",

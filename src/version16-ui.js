@@ -501,10 +501,10 @@
     if (!image) {
       image = el("img");
       image.src = "assets/logo.png";
-      image.alt = "DreamsIRC para Windows";
+      image.alt = "DreamsIRC Windows";
       brand.prepend(image);
     }
-    image.alt = "DreamsIRC para Windows";
+    image.alt = "DreamsIRC Windows";
     image.classList.add("toolbar-logo");
   }
   const editor = $("profile-realName"),

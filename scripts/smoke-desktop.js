@@ -70,7 +70,7 @@ async function run() {
     await app.evaluate(({Notification,shell})=>{Notification.isSupported=()=>false;global.__notifyBeeps=0;shell.beep=()=>global.__notifyBeeps++;});
     const rendererErrors = []; page.on('pageerror', e => rendererErrors.push(e.message));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
-    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a DreamsIRC para Windows');
+    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a DreamsIRC Windows');
     await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();
     // Native fullscreen requires a window manager; verify the actual Windows executable.
     if(process.platform==='win32'){
@@ -692,7 +692,7 @@ on TEXT { if ($nick == BlockedFixture && $isprivate == true && $isme == false) {
     // Ozone headless reports a 1px display; exercise the desktop suite at a desktop size.
     if(process.platform==='linux')await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,800));
     await page.waitForLoadState('load');await page.waitForFunction(()=>window.dreamsUIReady===true);await page.bringToFront();
-    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a DreamsIRC para Windows');
+    await expect(page.locator('#conversation-title')).toHaveText('Bienvenido a DreamsIRC Windows');
     await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();await expect(page.locator('#network-select')).toHaveValue('');await page.locator('#network-select').selectOption('__add_network__');await expect(page.locator('#network-dialog')).toBeVisible();await page.locator('#network-dialog [data-close="network-dialog"]').first().click();
     await expect(page.locator('#toast')).toContainText('No se pudo leer la configuración');
     expect(fs.readdirSync(dataPath).some(name => name.startsWith('settings.json.recovery-'))).toBe(true);
