@@ -47,6 +47,8 @@ test("The first post-connect command runs without commandDelay; the delay applie
   t.mock.timers.tick(29999);
   assert.equal(wire.length, 1);
   t.mock.timers.tick(1);
+  assert.equal(wire.length,1);
+  manager.get("one").emit("user-state",{nick:"Me",account:"Me"});t.mock.timers.tick(0);
   assert.equal(wire[1], "MODE Me +x");
   manager.close();
 });

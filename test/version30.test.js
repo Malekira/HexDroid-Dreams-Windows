@@ -6,7 +6,7 @@ test('Session startup executes login commands, waits for room confirmations, the
  const manager=new SessionManager({clientFactory:p=>{client=new IrcClient(p);client.connect=()=>{};client.sendRaw=line=>{wire.push(line);client.presence.observe(line);};return client;}});
  manager.connect({id:'a',host:'localhost',port:6667,nick:'Me',tls:false,channels:['#one','#two'],commands:[],commandDelay:1000,notifyNicks:['Alice']},{commands:['/identify secret','/mode Me +x']});
  client.receive(Buffer.from(':s 001 Me :Welcome\r\n:s 005 Me MONITOR=30 :supported\r\n'));assert.deepEqual(wire,[]);
- t.mock.timers.tick(0);assert.deepEqual(wire,['PRIVMSG NickServ :IDENTIFY secret']);t.mock.timers.tick(1000);assert.deepEqual(wire.slice(0,4),['PRIVMSG NickServ :IDENTIFY secret','MODE Me +x','JOIN #one','JOIN #two']);assert.ok(!wire.some(l=>/^(MONITOR|ISON)/.test(l)));
+ t.mock.timers.tick(0);assert.deepEqual(wire,['PRIVMSG NickServ :IDENTIFY secret']);t.mock.timers.tick(1000);assert.deepEqual(wire,['PRIVMSG NickServ :IDENTIFY secret']);client.receive(Buffer.from(':s 900 Me Me!u@h Me :Logged in\r\n'));t.mock.timers.tick(1000);assert.deepEqual(wire.slice(0,4),['PRIVMSG NickServ :IDENTIFY secret','MODE Me +x','JOIN #one','JOIN #two']);assert.ok(!wire.some(l=>/^(MONITOR|ISON)/.test(l)));
  client.receive(Buffer.from(':Me!u@h JOIN :#one\r\n'));assert.ok(!wire.some(l=>/^(MONITOR|ISON)/.test(l)));
  client.receive(Buffer.from(':Me!u@h JOIN :#two\r\n'));for(let i=0;i<12;i++)t.mock.timers.tick(750);assert.ok(wire.includes('MONITOR + Alice'));assert.equal(client.startupPending,false);client.presence.stop();client.clones.stop();manager.close();
 });
@@ -28,4 +28,10 @@ test('Connected status includes accounts confirmed before welcome and never keep
   const connected=events.find(e=>e.type==='status'&&e.state==='connected');assert.equal(connected.userStates.me.account,'RegisteredMe');
   assert.equal(Object.hasOwn(connected.userStates,'oldnick'),false);
  }finally{client.presence.stop();client.clones.stop();manager.close();}
+});
+
+test('VicioChat NickServ confirmation unlocks custom commands and joins without assuming login success',t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date']});let client;const wire=[];
+ const manager=new SessionManager({clientFactory:p=>{client=new IrcClient(p);client.connect=()=>{};client.sendRaw=line=>wire.push(line);return client;}});
+ try{manager.connect({id:'a',host:'irc.viciochat.org',port:6667,nick:'Me',tls:false,channels:['#chat'],commands:['/mode Me +x'],commandDelay:1000},{commands:['/identify password']});client.receive(Buffer.from(':s 001 Me :Welcome\r\n'));t.mock.timers.tick(10000);assert.deepEqual(wire,['PRIVMSG NickServ :IDENTIFY password']);client.receive(Buffer.from(':NickServ!service@network NOTICE Me :Contraseña aceptada - Has sido reconocido.\r\n'));t.mock.timers.tick(0);assert.deepEqual(wire,['PRIVMSG NickServ :IDENTIFY password','MODE Me +x','JOIN #chat']);}finally{client.presence.stop();client.clones.stop();manager.close();}
 });

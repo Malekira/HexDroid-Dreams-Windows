@@ -88,6 +88,8 @@
   userPanel.hidden = true;
   $("users-panel").append(userPanel);
   let viewing = null;
+  window.getDreamsAvatarSubjects=()=>viewing?[{id:viewing.id,nick:viewing.nick}]:[];
+  window.refreshDreamsViewedProfile=(id,nick)=>{if(viewing?.id===id&&fold(viewing.nick)===fold(nick))showProfile();};
   window.getDreamsProfileContext=()=>userPanel.hidden?null:viewing;
   function closeProfile() {
     if (whoisWindow.dialog.open) whoisWindow.dialog.close();
@@ -120,6 +122,7 @@
   function showProfile() {
     if (!viewing) return;
     const { id, nick, details } = viewing;
+    window.queueDreamsAvatar?.(id,nick);
     const fullOpen=userPanel.querySelector(".whois-full")?.open||false;
     userPanel.replaceChildren();
     if(!viewing.floating)button("← Usuarios", closeProfile, userPanel);
@@ -148,7 +151,9 @@
         ),
       );
     const list = el("dl", "user-details"),state=network(id).userStates?.[fold(nick)]||{},webData=details.profileMetadata||state.profileMetadata||{},publicData=state.metadata||{};
-    const photoFields={};for(const [key,label]of [['location','Ubicación'],['sex','Sexo'],['age','Edad']])if(webData[key]&&webData[key]!=='#')photoFields[label]=webData[key];for(const [key,label]of [['status','Estado'],['bio','Biografía']])if(publicData[key]||key==='status')photoFields[label]=publicData[key]||'No facilitado';
+    if(state.account&&network(id).avatarErrors?.[fold(nick)])userPanel.append(el('p','note','No se pudo cargar la foto: '+network(id).avatarErrors[fold(nick)]));
+    const photoFields={};for(const [key,label]of [['location','Ubicación'],['age','Edad']])if(webData[key]&&webData[key]!=='#')photoFields[label]=webData[key];for(const [key,label]of [['status','Estado']])if(publicData[key]||key==='status')photoFields[label]=publicData[key]||'No facilitado';
+    Object.assign(photoFields,DreamsProfileFields.fields(webData,publicData,details.webProfile));
     for(const [label,text]of Object.entries(photoFields)){const dt=el('dt','',label),dd=el('dd');DreamsFormatting.render(dd,text);list.append(dt,dd);}
     for (const [key, label] of Object.entries({
       realName: "Nombre real",
@@ -956,7 +961,7 @@
   }
   if (api.advanced)
     api.onEvent((event) => {
-      if(event.type==='user-state'&&viewing?.floating&&viewing.id===event.id&&fold(viewing.nick)===fold(event.nick))showProfile();
+      if(event.type==='user-state'&&viewing&&viewing.id===event.id&&fold(viewing.nick)===fold(event.nick))showProfile();
       if(event.type==='users'&&viewing&&viewing.id===event.id){viewing.operatorKey=null;showProfile();}
       if(event.type==="status"&&event.state==="disconnected"&&viewing?.id===event.id)closeProfile();
       if (event.type === "certificate" && !event.trusted)

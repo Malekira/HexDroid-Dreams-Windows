@@ -205,7 +205,7 @@ else {
       }));
       register("config:save", (data) => {
         if(quitting||runtime?.restoringBackup||configRevision>0&&data.configRevision!==configRevision)return {...config,configRevision};
-        config = store.save(data);
+        config = store.save(data,{preserveIgnores:true});
         return {...config,configRevision};
       });
       runtime = new Runtime({
@@ -217,7 +217,9 @@ else {
         saveConfig: (data) => (config = store.save(data)),
         emit,
       });
-      register("irc:connect", (data) => runtime.connect(data));
+      let autoConnected=false;
+      register('app:ready',async()=>{await runtime.ready;if(autoConnected)return{ok:true};autoConnected=true;for(const p of config.profiles.filter(p=>p.autoConnect))try{runtime.connect({id:p.id});}catch(e){emit(p.id,'problem',{text:e.message});}return{ok:true};});
+      register("irc:connect", async (data) => {await runtime.ready;return runtime.connect(data);});
       register("irc:disconnect", (id) => {
         runtime.sessions.disconnect(id);
         return { ok: true };
@@ -318,14 +320,6 @@ else {
           ]),
         );
       }
-      window.webContents.once("did-finish-load", () => {
-        for (const p of config.profiles.filter((p) => p.autoConnect))
-          try {
-            runtime.connect({ id: p.id });
-          } catch (e) {
-            emit(p.id, "problem", { text: e.message });
-          }
-      });
       app.on("activate", () => {
         if (!BrowserWindow.getAllWindows().length) createWindow();
       });

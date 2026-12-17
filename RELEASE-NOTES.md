@@ -1,3 +1,11 @@
+# DreamsIRC Windows 3.9.1
+
+- Fotos: los perfiles abiertos en WHOIS o en el panel lateral participan en la cola de fotos aunque el usuario no esté en la sala activa. El perfil se refresca al completarse la descarga. Se verifica expresamente Ozuna desde Status, con una lista de usuarios vacía, distinguiendo la foto real de la silueta.
+- Ignorados: archivo persistente independiente por red, recuperación cuando cambia el identificador del perfil y protección frente a guardados atrasados de la interfaz. Las distintas identidades de una misma red comparten su lista; otras redes permanecen separadas.
+- Inicio: se espera la carga del sistema y de la interfaz antes de conectar. Los comandos de identificación se ejecutan primero y se espera confirmación real del login; después se ejecutan los comandos personalizados y finalmente los JOIN. Contactos, fotos y descubrimiento quedan en segundo plano.
+- Perfiles: se muestran género, intereses, intención, descripción, país, registro y verificación cuando el servidor entrega esos metadatos. Una cuenta autenticada no se presenta automáticamente como verificada.
+- Pendiente de información: identificar la consulta web concreta que trae los campos adicionales del perfil de VicioChat. No se han inventado URLs de API ni datos ausentes. Se solicitó la dirección del cliente web donde se abre la tarjeta de Ozuna.
+
 # DreamsIRC Windows 3.9
 
 - Fotos: se conservan las cuentas autenticadas que el servidor confirma antes de terminar el registro IRC (900 antes de 001). La interfaz recibe los datos de la conexión actual, sin reutilizar cuentas de conexiones anteriores.

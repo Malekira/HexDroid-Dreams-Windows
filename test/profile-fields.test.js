@@ -1,0 +1,3 @@
+'use strict';
+const{test}=require('node:test'),assert=require('node:assert/strict');const{fields}=require('../src/profile-fields');
+test('Public profile fields are displayed only when supplied, and authentication is not verification',()=>{assert.deepEqual(fields({account:'Ozuna'}),{});assert.deepEqual(fields({verified:'false'}),{});assert.deepEqual(fields({verified:'true',gender:'masculino',interests:'mujer',intent:'Buenas vibras',bio:'Hola',country:'Argentina',registered:'2026-10-16'}),{'Usuario verificado':'Sí','Género':'masculino','Me interesa':'mujer','Yo quiero':'Buenas vibras','Acerca de mí':'Hola','País':'Argentina','Registrado':'2026-10-16'});});

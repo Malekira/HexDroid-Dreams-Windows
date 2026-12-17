@@ -77,6 +77,7 @@ class SessionManager extends EventEmitter {
           this.beginStartup(s, client);
         }
 
+        if(s.startup&&((type==='user-state'&&fold(data.nick||'')===fold(client.nick)&&data.account)||(type==='message'&&data.notice&&/^nickserv$/i.test(data.nick||'')&&/(?:you are (?:now |successfully )?identified|password accepted|contrase[ñn]a aceptada|ya est[aá]s identificado|has sido reconocido|ahora est[aá]s identificado|identificad[oa] correctamente|logged in as)/i.test(data.text||''))))s.startup.confirmLogin?.();
         if (type === "channel" && data.own) {
           if (data.action === "join")
             s.channels.set(fold(data.target), data.target);
@@ -160,19 +161,24 @@ class SessionManager extends EventEmitter {
       if(client.presence){client.presence.suspended=false;client.presence.start();}
       this.emit('event',s.profile.id,'startup-ready',{});
     };
+    const isLogin=line=>/^\/?(?:identify\b|(?:msg|privmsg)\s+nickserv\s+(?:identify|login)\b|ns\s+(?:identify|login)\b)/i.test(line);
+    const logins=commands.filter(isLogin),joins=commands.filter(line=>/^\/?join\s/i.test(line)),custom=commands.filter(line=>!isLogin(line)&&!/^\/?join\s/i.test(line));
+    const execute=command=>{if(command.startsWith('/'))executeInput(client,'*',command,(type,data)=>this.emit('event',s.profile.id,type,data));else client.sendRaw(command);};
+    const current=()=>!s.stopped&&s.client===client&&s.startup===phase&&client.ready;
+    const schedule=(fn,delay)=>{const timer=setTimeout(()=>{s.timers.delete(timer);if(current())fn();},delay);timer.unref();s.timers.add(timer);return timer;};
+    const sequence=(rows,done)=>{if(!rows.length){done();return;}rows.forEach((command,i)=>schedule(()=>{try{execute(command);}catch(e){this.emit('event',s.profile.id,'problem',e.message);}if(i===rows.length-1)done();},(s.profile.commandDelay||1000)*i));};
     const complete=()=>{
-      if(s.stopped||s.client!==client||s.startup!==phase)return;
-      phase.done=true;
-      for(const channel of s.channels.values())if(!phase.joined.has(fold(channel)))try{client.join(channel);}catch(e){phase.waiting.delete(fold(channel));this.emit("event",s.profile.id,"problem",e.message);}
+      if(!current())return;phase.done=true;
+      const requested=new Set();for(const command of joins){for(const name of command.replace(/^\/?join\s+/i,'').split(/\s/)[0].split(','))requested.add(fold(name));try{execute(command);}catch(e){this.emit('event',s.profile.id,'problem',e.message);}}
+      for(const channel of s.channels.values())if(!phase.joined.has(fold(channel))&&!requested.has(fold(channel)))try{client.join(channel);}catch(e){phase.waiting.delete(fold(channel));this.emit('event',s.profile.id,'problem',e.message);}
       phase.check();
     };
-    (commands.length?commands:[null]).forEach((command,i)=>{
-      const timer=setTimeout(()=>{s.timers.delete(timer);if(s.stopped||s.client!==client||!client.ready)return;
-        try{if(command){if(command.startsWith('/'))executeInput(client,'*',command,(type,data)=>this.emit('event',s.profile.id,type,data));else client.sendRaw(command);}}catch(e){this.emit('event',s.profile.id,'problem',e.message);}
-        if(i===(commands.length||1)-1)complete();
-      },(s.profile.commandDelay||1000)*i);timer.unref();s.timers.add(timer);
-    });
+    const startCustom=()=>custom.length?sequence(custom,complete):schedule(complete,0);
+    phase.authorized=!!client.userStates?.get(fold(client.nick))?.account;
+    phase.confirmLogin=()=>{phase.authorized=true;if(phase.awaitingLogin){phase.awaitingLogin=false;clearTimeout(phase.loginTimer);s.timers.delete(phase.loginTimer);startCustom();}};
+    sequence(logins,()=>{if(!logins.length||phase.authorized)startCustom();else{phase.awaitingLogin=true;phase.loginTimer=schedule(()=>this.emit('event',s.profile.id,'problem','No se confirmó el login. Las salas esperan la identificación.'),15000);}});
   }
+
   get(id) {
     return this.sessions.get(id)?.client;
   }

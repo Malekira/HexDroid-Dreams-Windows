@@ -171,7 +171,7 @@ class Runtime {
     this.dcc.on("update", (data) => this.emit(data.network, "dcc", data));
     this.dcc.on("chat", (data) => this.emit(data.network, "dcc-chat", data));
     this.dcc.on("problem", (text) => this.emit(null, "problem", { text }));
-    this.scripts
+    this.ready=this.scripts
       .restart()
       .catch((e) => this.emit(null, "problem", { text: e.message }));
   }
@@ -345,7 +345,7 @@ class Runtime {
       if (
         !data.own &&
         (this.getConfig().settings.ignoredUsers?.[id] || []).some(
-          (n) => n.toLowerCase() === data.nick.toLowerCase(),
+          (n) => require('../irc').fold(n) === require('../irc').fold(data.nick),
         )
       )
         return;
@@ -539,9 +539,11 @@ class Runtime {
       cfg.settings.ignoredUsers ||= {};
       const list = new Set(cfg.settings.ignoredUsers[id] || []);
       if (ignore[1].toLowerCase() === "ignore")
-        list.add(ignore[2].toLowerCase());
-      else list.delete(ignore[2].toLowerCase());
+        list.add(require('../irc').fold(ignore[2]));
+      else list.delete(require('../irc').fold(ignore[2]));
       cfg.settings.ignoredUsers[id] = [...list];
+      const key=require('./ignored-users').networkKey,subject=(cfg.profiles||[]).find(p=>p.id===id);
+      if(subject)for(const p of cfg.profiles||[])if(key(p)===key(subject))cfg.settings.ignoredUsers[p.id]=[...list];
       this.saveConfig(cfg);
       this.emit(id, "preferences", { settings: cfg.settings,patch:{ignoredUsers:cfg.settings.ignoredUsers} });
       this.emit(id, "server", { text: "Lista de ignorados actualizada." });

@@ -946,7 +946,7 @@ api.onEvent(event => {
     workspace = new DreamsWorkspace.Workspace(config.profiles,{}); networks = workspace.networks; active = null;workspace.active=null;selectedNetworkId=config.profiles[0]?.id||null;
     appVersion = (result.version || '3.9.0').replace(/^(\d+\.\d+)\.0$/, '$1');
     if (active) $('message-input').value = selected().draft;
-    const ready=()=>{try{applySettings();previewFormat();render();window.dreamsUIReady=true;}catch(error){notify('No se pudo iniciar la interfaz: '+error.message,true);}};
+    const ready=()=>{try{applySettings();previewFormat();render();window.dreamsUIReady=true;api.ready?.().catch(error=>notify(error.message,true));}catch(error){notify('No se pudo iniciar la interfaz: '+error.message,true);}};
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
     if (result.warnings?.length) notify(result.warnings.join(' '), true);
   } catch (error) { notify('No se pudo iniciar la interfaz: ' + error.message, true); }

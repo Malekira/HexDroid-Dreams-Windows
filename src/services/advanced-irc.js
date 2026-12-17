@@ -149,6 +149,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       } catch (e) {
         this.emit("problem", e.message);
       }
+      if(!this.profileFieldsSubscribed){this.profileFieldsSubscribed=true;this.background.add('profile-fields-sub',()=>this.sendRaw('METADATA * SUB gender sex interests lookingfor intent bio about country registered registeredat verified status'));}
       if (!this.avatarDiscovery || this.avatarSubscribed) return;
       this.avatarSubscribed = true;
       this.background.add("avatar-sub",()=>this.sendRaw("METADATA * SUB avatar"));
@@ -165,7 +166,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       this.background.clear();
       this.closed = false;
       this.lastConnectionError=null;this.lastConnectionAlert=null;this.lastRegistrationError=null;
-      this.avatarSubscribed = false;
+      this.avatarSubscribed = false;this.profileFieldsSubscribed=false;
       this.userStates.clear();
       this.whoRequests.clear();
       this.commandReplies.clear();
