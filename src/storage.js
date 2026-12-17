@@ -80,9 +80,9 @@ function sanitizeData(data) {
   return { version: 2, settings: validateSettings(data.settings), profiles, workspace: sanitizeWorkspace(data.workspace, profiles) };
 }
 class Store {
-  constructor(directory, report = () => {}) { this.directory = directory; this.file = path.join(directory, 'settings.json'); this.report = report; this.ignores=new (require('./services/ignored-users').IgnoredUsers)(directory,report); }
+  constructor(directory, report = () => {}) { this.directory = directory; this.file = path.join(directory, 'settings.json'); this.report = report;this.profiles=[]; this.ignores=new (require('./services/ignored-users').IgnoredUsers)(directory,report); }
   load() {
-    try { const data=JSON.parse(fs.readFileSync(this.file,'utf8'));if(data?.settings&&data.settings.roomHistoryInitialVersion!==1)data.settings.historyRoomRows=50;const safe=sanitizeData(data);safe.settings.ignoredUsers=this.ignores.hydrate(safe.profiles,safe.settings.ignoredUsers);return safe; }
+    try { const data=JSON.parse(fs.readFileSync(this.file,'utf8'));if(data?.settings&&data.settings.roomHistoryInitialVersion!==1)data.settings.historyRoomRows=50;const safe=sanitizeData(data);safe.settings.ignoredUsers=this.ignores.hydrate(safe.profiles,safe.settings.ignoredUsers);this.profiles=structuredClone(safe.profiles);return safe; }
     catch (e) {
       if (e.code !== 'ENOENT') {
         this.report('No se pudo leer la configuración. Se usarán valores iniciales. ' + e.message);
@@ -93,10 +93,10 @@ class Store {
   }
   save(data,{preserveIgnores=false}={}) {
     const safe = sanitizeData(data);
-    safe.settings.ignoredUsers=preserveIgnores?this.ignores.hydrate(safe.profiles,safe.settings.ignoredUsers):this.ignores.update(safe.profiles,safe.settings.ignoredUsers);this.ignores.save(); fs.mkdirSync(this.directory, { recursive: true });
+    safe.settings.ignoredUsers=preserveIgnores?this.ignores.hydrate(safe.profiles,safe.settings.ignoredUsers,this.profiles):this.ignores.update(safe.profiles,safe.settings.ignoredUsers);this.ignores.save(); fs.mkdirSync(this.directory, { recursive: true });
     const temp = this.file + '.tmp';
     fs.writeFileSync(temp, JSON.stringify(safe, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(temp, this.file); return safe;
+    fs.renameSync(temp, this.file);this.profiles=structuredClone(safe.profiles); return safe;
   }
 }
 module.exports = { Store, DEFAULTS, validateSettings, sanitizeData };
