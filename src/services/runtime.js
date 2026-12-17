@@ -748,7 +748,7 @@ class Runtime {
   }
   resolvePhoto(id,nick,options={}){
     const client=this.sessions.get(id),p=this.getConfig().profiles.find(p=>p.id===id),own=require('../irc').fold(client?.nick||p?.nick||'')===require('../irc').fold(nick),state=client?.userStates?.get(require('../irc').fold(nick))||{};
-    return{...require('./avatar-policy').resolveAvatar({state,nick,host:p?.host,template:own&&p?.photoUrl||this.getConfig().settings.avatarUrlTemplate,...options}),client,version:state.avatarVersion||0};
+    return{...require('./avatar-policy').resolveAvatar({state,nick,host:p?.host,networkName:client?.networkName,serverName:client?.serverName,template:own&&p?.photoUrl||this.getConfig().settings.avatarUrlTemplate,...options}),client,version:state.avatarVersion||0};
   }
   async action(name, data = {}) {
     const id = data.network,
@@ -1479,6 +1479,7 @@ class Runtime {
       case 'avatar.load':{
         require('../irc').token(data.nick,'Apodo');
         const settings=this.getConfig().settings;if(settings.mediaEnabled===false||(settings.showAvatars===false&&settings.showMessageAvatars===false)||!settings.autoAvatars)return{disabled:true};
+        if(client?.ready===false)return{deferred:true,retryAfter:750};
         const now=Date.now(),resolved=this.resolvePhoto(id,data.nick,{automatic:true,now});if(!resolved.url)return{empty:true,blocked:resolved.blocked};
         const key=id+'|'+resolved.version+'|'+resolved.url,saved=this.avatarCache.get(key);if(saved&&now-saved.time<60000)return{image:saved.image,decodeInWorker:true};
         if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};

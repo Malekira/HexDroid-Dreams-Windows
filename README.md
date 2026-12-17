@@ -1,10 +1,10 @@
-# DreamsIRC para Windows
+# DreamsIRC Windows
 
-Cliente IRC de escritorio creado desde cero. Versión de prueba con IRC y sistemas avanzados: **0.40.0-beta.38**.
+Cliente IRC de escritorio creado desde cero. Versión **3.9**, con IRC y sistemas avanzados.
 
 Este repositorio contiene exclusivamente el proyecto Windows activo. El proyecto Android está en [Malekira/HexDroid-Dreams-Android](https://github.com/Malekira/HexDroid-Dreams-Android).
 
-**[Descargar la versión Windows](https://github.com/Malekira/HexDroid-Dreams-Windows/releases/tag/dreams-windows-v0.40.0-beta.38)**
+**[Descargar la versión Windows](https://github.com/Malekira/HexDroid-Dreams-Windows/releases/tag/dreams-windows-v3.9.0)**
 
 ## Abrir en Windows
 

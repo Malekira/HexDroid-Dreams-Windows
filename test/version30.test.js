@@ -17,3 +17,15 @@ test('A rejected startup room does not leave Contactos blocked after other rooms
 test('Contactos respects advertised MONITOR capacity and polls remaining nicks using ISON',()=>{
  const wire=[],events=[],client={ready:true,nick:'Me',profile:{nick:'Me'},emit:(...args)=>events.push(args)};const p=new Presence(client,['Alice','Bob','Carol']);client.sendRaw=l=>{wire.push(l);p.observe(l);};p.setMonitor(true,2);assert.ok(wire.includes('MONITOR + Alice,Bob'));assert.ok(!wire.some(l=>l.startsWith('MONITOR + ')&&l.includes('Carol')));assert.ok(wire.includes('ISON Carol'));p.handle({command:'303',params:['Me','Carol']});assert.equal(p.snapshot().find(n=>n.nick==='Carol').online,true);p.stop();
 });
+
+test('Connected status includes accounts confirmed before welcome and never keeps old connection state',()=>{
+ let client;const events=[];
+ const manager=new SessionManager({clientFactory:p=>{client=new IrcClient(p);client.connect=()=>{};client.sendRaw=()=>{};return client;}});
+ manager.on('event',(id,type,data)=>events.push({id,type,...data}));
+ try{
+  manager.connect({id:'a',host:'localhost',port:6667,nick:'Me',tls:false,channels:[],commands:[]});
+  client.receive(Buffer.from(':s 900 Me Me!u@host RegisteredMe :Logged in\r\n:s 001 Me :Welcome\r\n'));
+  const connected=events.find(e=>e.type==='status'&&e.state==='connected');assert.equal(connected.userStates.me.account,'RegisteredMe');
+  assert.equal(Object.hasOwn(connected.userStates,'oldnick'),false);
+ }finally{client.presence.stop();client.clones.stop();manager.close();}
+});

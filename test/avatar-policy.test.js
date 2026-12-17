@@ -41,3 +41,9 @@ test('VicioChat resolves authenticated account hashes independently of visible n
  assert.equal(resolveAvatar({...options,host:'irc.other.example'}).url,null);
  assert.equal(resolveAvatar({...options,state:{account,metadata:{avatar:''}}}).url,null);
 });
+
+test('VicioChat detection uses advertised network or server names for aliases',()=>{
+ const options={host:'127.0.0.1',nick:'VisibleNick',state:{account:'Registered'},automatic:true,now:60000};
+ for(const source of [{networkName:'VicioChat'},{serverName:'orion.viciochat.org'}])assert.equal(resolveAvatar({...options,...source}).source,'provider');
+ assert.equal(resolveAvatar({...options,networkName:'OtherNetwork',serverName:'viciochat.org.evil.example'}).url,null);
+});

@@ -658,12 +658,11 @@
       Object.assign(config.settings,event.patch||{ignoredUsers:event.settings.ignoredUsers});
       applySettings();
     }
-    if (event.type === "features")
-      Object.assign(network(event.id), {
-        realNameLimit: event.realNameLimit,
-        filehost: event.filehost,
-        networkIcon: event.networkIcon,
-      });
+    if (event.type === "features"){
+      const n=network(event.id),changed=event.networkName&&n.networkName!==event.networkName;
+      Object.assign(n,{networkName:event.networkName,serverName:event.serverName,realNameLimit:event.realNameLimit,filehost:event.filehost,networkIcon:event.networkIcon});
+      if(changed){n.avatarEpoch=(n.avatarEpoch||0)+1;n.avatars={};n.accountAvatars={};n.avatarRevision=(n.avatarRevision||0)+1;scheduleRender();}
+    }
     if (event.type === "capabilities")
       network(event.id).capabilities = event.capabilities;
     if (event.type === "bouncer")
@@ -703,7 +702,7 @@
         c.messages = c.messages.filter((m) => m.messageId !== event.messageId);
       render();
     }
-    if(event.type==='status'&&event.state==='connected'){const n=network(event.id);n.avatarEpoch=(n.avatarEpoch||0)+1;n.avatars={};n.accountAvatars={};n.userStates={};n.avatarRevision=(n.avatarRevision||0)+1;}
+    if(event.type==='status'&&event.state==='connected'){const n=network(event.id);n.avatarEpoch=(n.avatarEpoch||0)+1;n.avatars={};n.accountAvatars={};n.userStates=event.userStates||{};n.avatarRevision=(n.avatarRevision||0)+1;}
     if(event.type==='user-state'){
       const n=network(event.id),key=fold(event.nick);n.userStates||={};const old=n.userStates[key]||{};n.userStates[key]={...old,...event,metadata:event.avatarVersion!==undefined?(event.metadata||{}):{...old.metadata,...event.metadata}};
       if(event.avatarVersion!==undefined){if(n.avatars)delete n.avatars[key];if(n.accountAvatars){if(old.account)delete n.accountAvatars[fold(old.account)];if(event.account)delete n.accountAvatars[fold(event.account)];}n.avatarRevision=(n.avatarRevision||0)+1;scheduleRender();}
@@ -798,7 +797,7 @@
   function decodeAvatar(source){return new Promise((resolve,reject)=>{if(!imageWorker){imageWorker=new Worker('avatar-worker.js');imageWorker.onmessage=({data})=>{const task=imageTasks.get(data.id);if(!task)return;imageTasks.delete(data.id);clearTimeout(task.timer);data.error?task.reject(Error('Imagen no válida.')):task.resolve(data.image);};imageWorker.onerror=()=>{for(const task of imageTasks.values()){clearTimeout(task.timer);task.reject(Error('No se pudo cargar la imagen.'));}imageTasks.clear();imageWorker?.terminate();imageWorker=null;};}const id=++imageSequence,timer=setTimeout(()=>{imageTasks.delete(id);reject(Error('Tiempo de imagen agotado.'));},15000);imageTasks.set(id,{resolve,reject,timer});imageWorker.postMessage({id,source});});}
   function drainAvatars(){while(!avatarPaused&&avatarRunning<1&&avatarQueue.length){const task=avatarQueue.shift(),n=network(task.id);if(config.settings.mediaEnabled===false||!config.settings.autoAvatars||(config.settings.showAvatars===false&&config.settings.showMessageAvatars===false)||task.epoch!==(n.avatarEpoch||0)||task.version!==(n.userStates?.[fold(task.nick)]?.avatarVersion||0))continue;avatarRunning++;call('avatar.load',{network:task.id,nick:task.nick}).then(async r=>{if(r.deferred){avatarPaused=true;deferredAvatars.add(task.key);retryAvatars(r.retryAfter);return;}if(r.image&&r.decodeInWorker)r.image=await decodeAvatar(r.image);if(r.image&&task.epoch===(n.avatarEpoch||0)&&task.version===(n.userStates?.[fold(task.nick)]?.avatarVersion||0)&&config.settings.avatarUrlTemplate===task.template&&(profile(task.id)?.photoUrl||'')===task.photoUrl&&config.settings.mediaEnabled!==false&&(config.settings.showAvatars!==false||config.settings.showMessageAvatars!==false)){n.avatars||={};n.avatars[fold(task.nick)]=r.image;n.accountAvatars||={};const account=n.userStates?.[fold(task.nick)]?.account;if(account)n.accountAvatars[fold(account)]=r.image;n.avatarRevision=(n.avatarRevision||0)+1;scheduleRender();}}).catch(()=>{}).finally(()=>{avatarRunning--;drainAvatars();});}}
   window.resetDreamsAvatars=()=>{avatarRequests.clear();deferredAvatars.clear();clearTimeout(avatarRetryTimer);avatarRetryTimer=null;avatarPaused=false;for(const n of networks.values()){n.avatarEpoch=(n.avatarEpoch||0)+1;n.avatars={};n.accountAvatars={};n.avatarRevision=(n.avatarRevision||0)+1;}};
-  window.loadDreamsAvatars=()=>{if(!active||config.settings.mediaEnabled===false||(config.settings.showAvatars===false&&config.settings.showMessageAvatars===false)||!config.settings.autoAvatars)return;const n=network(active.id),c=selected(),names=new Set([n.nick,...(config.settings.showAvatars!==false?c?.users||[]:[]).map(user=>bareNick(user,n)),...(c?.messages||[]).slice(-100).map(m=>m.nick).filter(Boolean)]);for(const nick of names){if(!n.userStates?.[fold(nick)]?.account)continue;const version=n.userStates?.[fold(nick)]?.avatarVersion||0,epoch=n.avatarEpoch||0,key=active.id+'|'+fold(nick)+'|'+version+'|'+epoch+'|'+config.settings.avatarUrlTemplate+'|'+(profile(active.id)?.photoUrl||'');if(Date.now()-(avatarRequests.get(key)||0)<60000)continue;if(avatarQueue.length>=200)break;avatarRequests.set(key,Date.now());if(avatarRequests.size>1000)avatarRequests.delete(avatarRequests.keys().next().value);avatarQueue.push({key,id:active.id,nick,version,epoch,template:config.settings.avatarUrlTemplate,photoUrl:profile(active.id)?.photoUrl||''});}drainAvatars();};
+  window.loadDreamsAvatars=()=>{if(!active||network(active.id).state!=='connected'||config.settings.mediaEnabled===false||(config.settings.showAvatars===false&&config.settings.showMessageAvatars===false)||!config.settings.autoAvatars)return;const n=network(active.id),c=selected(),names=new Set([n.nick,...(config.settings.showAvatars!==false?c?.users||[]:[]).map(user=>bareNick(user,n)),...(c?.messages||[]).slice(-100).map(m=>m.nick).filter(Boolean)]);for(const nick of names){if(!n.userStates?.[fold(nick)]?.account)continue;const version=n.userStates?.[fold(nick)]?.avatarVersion||0,epoch=n.avatarEpoch||0,key=active.id+'|'+fold(nick)+'|'+version+'|'+epoch+'|'+config.settings.avatarUrlTemplate+'|'+(profile(active.id)?.photoUrl||'');if(Date.now()-(avatarRequests.get(key)||0)<60000)continue;if(avatarQueue.length>=200)break;avatarRequests.set(key,Date.now());if(avatarRequests.size>1000)avatarRequests.delete(avatarRequests.keys().next().value);avatarQueue.push({key,id:active.id,nick,version,epoch,template:config.settings.avatarUrlTemplate,photoUrl:profile(active.id)?.photoUrl||''});}drainAvatars();};
   api.onEvent(event=>{if(event.type==='attention'&&event.flash){const workspace=document.querySelector('.workspace');workspace.classList.remove('mention-flash');void workspace.offsetWidth;workspace.classList.add('mention-flash');setTimeout(()=>workspace.classList.remove('mention-flash'),2200);}if(event.type==='attention'){const c=conversation(event.id,event.target);c.mentionUntil=Date.now()+4000;renderTabs();}});
   const historyLoaded = new WeakMap(), originalChoose = choose;
   choose = function (id, target,...rest) {

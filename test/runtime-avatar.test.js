@@ -136,3 +136,9 @@ test("Saving photo publication updates the active client and the profile used fo
 test('Automatic portraits defer decoding to a worker instead of blocking the IRC process',async()=>{
  const f=fixture();f.client.userStates.set('alice',{account:'Alice'});f.context.electron.nativeImage.createFromBuffer=()=>{throw Error('No decoding on the IRC thread');};const r=await f.load();assert.equal(r.decodeInWorker,true);assert.equal(r.image,'data:image/png;base64,'+f.bytes.toString('base64'));assert.equal((await f.load()).decodeInWorker,true);assert.equal(f.requests.length,1);
 });
+
+test('Account confirmation during registration defers photos until the connection is ready',async()=>{
+ const f=fixture();f.client.userStates.set('alice',{account:'Alice',metadata:{avatar:'https://photos.example/current.png'}});f.client.ready=false;
+ assert.equal((await f.load()).deferred,true);assert.equal(f.requests.length,0);
+ f.client.ready=true;assert.ok((await f.load()).image);assert.equal(f.requests.length,1);
+});

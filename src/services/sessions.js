@@ -96,6 +96,7 @@ class SessionManager extends EventEmitter {
           type === "status"
             ? {
                 ...data,
+                ...(data.state==='connected'?{userStates:Object.fromEntries(client.userStates||[])}:{}),
                 connection: {
                   host: profile.host,
                   port: profile.port,

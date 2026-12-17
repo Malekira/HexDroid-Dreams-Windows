@@ -91,13 +91,14 @@ function legacyPhoto(realName) {
   const parts = Buffer.from(realName, "base64").toString("utf8").split("|");
   return parts.length >= 4 ? normalizePhoto(parts[3], true) : null;
 }
-function providerAvatar(host,account,now){
+function providerAvatar(host,account,now,networkName,serverName){
   host=String(host||" ").toLowerCase();
-  if(/(^|\.)viciochat\.org$/.test(host))return "https://www.viciochat.org/auth/assets/uploads/users/"+require("node:crypto").createHash("md5").update(account.trim().toLowerCase()).digest("hex")+"?v="+Math.floor(now/60000);
+  const network=require("../formatting").plain(String(networkName||" ")).toLowerCase().replace(/[^a-z0-9]/g,"");
+  if([host,String(serverName||"").toLowerCase()].some(value=>/(^|\.)viciochat\.org$/.test(value))||network==="viciochat")return "https://www.viciochat.org/auth/assets/uploads/users/"+require("node:crypto").createHash("md5").update(account.trim().toLowerCase()).digest("hex")+"?v="+Math.floor(now/60000);
   return null;
 }
 function resolveAvatar({
-  host,
+  host,networkName,serverName,
   state = {},
   nick,
   template,
@@ -127,8 +128,8 @@ function resolveAvatar({
   } else if (state.legacyPhoto) {
     source = "legacy";
     url = normalizePhoto(state.legacyPhoto, true);
-  } else if(providerAvatar(host,account,now)){
-    source="provider";url=providerAvatar(host,account,now);
+  } else if(providerAvatar(host,account,now,networkName,serverName)){
+    source="provider";url=providerAvatar(host,account,now,networkName,serverName);
   } else {
     source = "template";
     url = template
@@ -150,7 +151,7 @@ function resolveAvatar({
     } catch {}
   }
   if(OFFICIAL_HOSTS.has(u.hostname)&&/\/avatar\/Chat\/[^/]+\.png$/.test(u.pathname))u.pathname="/avatar/Chat/"+encodeURIComponent(account)+".png";
-  const provider=providerAvatar(host,account,now);if(provider)allowed.add(new URL(provider).hostname);
+  const provider=providerAvatar(host,account,now,networkName,serverName);if(provider)allowed.add(new URL(provider).hostname);
   if (automatic && source!=="metadata" && !allowed.has(u.hostname))
     return { url: null, source, blocked: true };
   if (

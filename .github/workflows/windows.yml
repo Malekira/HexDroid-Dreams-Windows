@@ -28,6 +28,9 @@ jobs:
       - name: Test metadata persistence by network and WHOIS layout
         run: node scripts/smoke-metadata-desktop.js
         timeout-minutes: 2
+      - name: Test VicioChat avatars and early authentication
+        run: node scripts/smoke-vicio-avatars-desktop.js
+        timeout-minutes: 2
       - name: Test repeated Autoaway and delayed return acknowledgements
         run: node scripts/smoke-autoaway-cycles-desktop.js
         timeout-minutes: 2
@@ -199,6 +202,13 @@ jobs:
           $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
           node scripts/smoke-metadata-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged VicioChat avatars and early authentication
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
+          node scripts/smoke-vicio-avatars-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test packaged repeated Autoaway cycles
         timeout-minutes: 2
         shell: pwsh
@@ -258,9 +268,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./package.json').version")
+          displayVersion=$(node -p "require('./package.json').version.replace(/\.0$/, '')")
           file="DreamsIRC-${version}-Windows-x64.zip"
           (cd release && sha256sum "$file" > "${file%.zip}.sha256")
           gh release create "dreams-windows-v${version}" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "extras/UNO_Basico_v1.hex" "extras/UNO-LEEME.md" "extras/UNO_Completo_v3.hex" "extras/UNO_Completo_v3-LEEME.md" "docs/downloads/UNO_Completo_v3.zip" "addons/Control_Privados_mIRC_v92.mrc" "docs/downloads/Control_Privados_mIRC_v92.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "DreamsIRC ${version} para Windows — versión de prueba" \
-            --notes-file RELEASE-NOTES.md --prerelease --latest=false
+            --title "DreamsIRC ${displayVersion} para Windows" \
+            --notes-file RELEASE-NOTES.md --latest

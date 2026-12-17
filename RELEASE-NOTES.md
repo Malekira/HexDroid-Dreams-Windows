@@ -1,3 +1,10 @@
+# DreamsIRC Windows 3.9
+
+- Fotos: se conservan las cuentas autenticadas que el servidor confirma antes de terminar el registro IRC (900 antes de 001). La interfaz recibe los datos de la conexión actual, sin reutilizar cuentas de conexiones anteriores.
+- Se aplazan las descargas durante la conexión para evitar solicitar fotos desde una plantilla equivocada antes de reconocer la red.
+- VicioChat también se reconoce por NETWORK o por el nombre anunciado por el servidor, además del dominio configurado. La foto continúa asociada a la cuenta al cambiar el nick y se retira al cerrar sesión.
+- Versión visible 3.9, paquete 3.9.0 y publicación estable sin «beta» ni marca de versión de prueba.
+
 # DreamsIRC Windows 0.40.0-beta.39
 
 - Fotos por red: proveedor VicioChat basado en MD5 de la cuenta autenticada en minúsculas. Las URLs HTTPS publicadas mediante IRC METADATA admiten proveedores independientes. Se mantienen la asociación por cuenta, el aislamiento por red, el borrado de avatar y la carga en segundo plano.

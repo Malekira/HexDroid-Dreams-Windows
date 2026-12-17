@@ -112,7 +112,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         ? require("./avatar-policy").resolveAvatar({
             nick: this.nick,
             state:this.userStates.get(fold(this.nick))||{},
-            explicit: this.profile.photoUrl||require("./avatar-policy").providerAvatar(this.profile.host,(this.userStates.get(fold(this.nick))||{}).account||this.nick,Date.now())||this.ownAvatarTemplate,
+            explicit: this.profile.photoUrl||require("./avatar-policy").providerAvatar(this.profile.host,(this.userStates.get(fold(this.nick))||{}).account||this.nick,Date.now(),this.networkName,this.serverName)||this.ownAvatarTemplate,
             refresh: true,
           }).url || ""
         : "";
@@ -160,6 +160,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     connect() {
       if (this.socket && !this.socket.destroyed)
         throw new Error("La red ya está conectada.");
+      this.networkName=undefined;this.serverName=undefined;
       this.lastPublishedAvatar = undefined;
       this.background.clear();
       this.closed = false;
@@ -624,6 +625,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       const { command: c, params: p } = m;
       if(/^\d{3}$/.test(c)&&this.listenerCount('script-raw'))this.emit('script-raw',{command:c,params:[...p],nick:m.nick,prefix:m.prefix});
       if(this.startupPending&&["403","405","471","473","474","475","476","477","489"].includes(c))this.emit("startup-room-failed",{target:p[1]});
+      if(c==='001')this.serverName=m.prefix||'';
       const ownNickChange = c === "NICK" && fold(m.nick) === fold(this.nick);
       const routinePresence=this.presence.handle(m);
       if(['331','332','324','353','366','761'].includes(c)){const target=this.commandReplies.reply(m);if(target)super.emit('server',{target,code:c,text:p.slice(1).join(' '),time:m.tags.time});}
@@ -727,6 +729,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           if (name === "REALNAMELEN" && /^\d+$/.test(value))
             this.realNameLimit = Number(value);
           if(name==='CHANMODES'&&value.split(',').length===4)this.channelModeGroups=value.split(',');
+          if (name === "NETWORK") this.networkName=value;
           if (name === "WHOX") this.whox = true;
           if(name==='LINELEN'&&/^\d+$/.test(value)&&Number(value)>=512&&Number(value)<=8192)this.lineLength=Number(value);
           if(name==='-LINELEN')delete this.lineLength;
@@ -735,6 +738,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           if (["ICON", "DRAFT/ICON"].includes(name)) this.networkIcon = value;
         }
         this.emit("features", {
+          networkName:this.networkName,serverName:this.serverName,
           realNameLimit: this.realNameLimit,
           filehost: this.filehost,
           networkIcon: this.networkIcon,
