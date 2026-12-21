@@ -902,7 +902,7 @@ api.onEvent(event => {
     }
     case 'delivery': {if(typeof event.clientId!=='string')break;n.deliveryStates||=new Map();n.deliveryStates.set(event.clientId,event);if(n.deliveryStates.size>256)n.deliveryStates.delete(n.deliveryStates.keys().next().value);for(const c of n.conversations.values())for(const m of c.messages)if(m.clientId===event.clientId){applyDelivery(m,event);c.revision=(c.revision||0)+1;}lastMessageView='';break;}
     case 'message': addMessage(id, event.target && event.target !== '*' ? event.target : '*', event); break;
-    case 'users': if(event.prefixes)n.prefixes=event.prefixes;if(event.prefixModes)n.prefixModes=event.prefixModes;conversation(id,event.target).users=event.users.map(user=>statusPrefix(user,n)+bareNick(user,n));scheduleRosterRender(id,event.target);return;
+    case 'users': {const c=conversation(id,event.target),ownStatus=users=>statusPrefix(users.find(user=>fold(bareNick(user,n))===fold(n.nick))||'',n),before=ownStatus(c.users);if(event.prefixes)n.prefixes=event.prefixes;if(event.prefixModes)n.prefixModes=event.prefixModes;c.users=event.users.map(user=>statusPrefix(user,n)+bareNick(user,n));if(before!==ownStatus(c.users))scheduleRender();else scheduleRosterRender(id,event.target);return;}
     case 'oper-state':n.ircOper=event.oper;break;
     case 'topic': conversation(id, event.target).topic = event.text; break;
     case 'channel': {
