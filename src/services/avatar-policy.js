@@ -119,15 +119,10 @@ function resolveAvatar({
         : explicit,
     );
     if (!url) throw new Error("La foto requiere una URL HTTPS válida.");
-  } else if (Object.hasOwn(state.metadata || {}, "avatar")) {
-    source = "metadata";
-    url = normalizePhoto(state.metadata.avatar);
-  } else if (Object.hasOwn(state.metadata || {}, "avatar-url")) {
-    source = "metadata";
-    url = normalizePhoto(state.metadata["avatar-url"]);
-  } else if (state.legacyPhoto) {
-    source = "legacy";
-    url = normalizePhoto(state.legacyPhoto, true);
+  } else if (normalizePhoto(state.metadata?.avatar)||normalizePhoto(state.metadata?.['avatar-url'])) {
+    source='metadata';url=normalizePhoto(state.metadata?.avatar)||normalizePhoto(state.metadata?.['avatar-url']);
+  } else if (normalizePhoto(state.legacyPhoto,true)) {
+    source='legacy';url=normalizePhoto(state.legacyPhoto,true);
   } else if(providerAvatar(host,account,now,networkName,serverName)){
     source="provider";url=providerAvatar(host,account,now,networkName,serverName);
   } else {

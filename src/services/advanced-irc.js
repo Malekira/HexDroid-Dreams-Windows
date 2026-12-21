@@ -78,18 +78,16 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     updateAvatar(nick, patch) {
       nick = nick === "*" ? this.nick : String(nick || "").split("!")[0];
       if (!nick || /^[#&+!]/.test(nick)) return;
-      const old = this.userStates.get(fold(nick)) || {},
-        next = { ...old, ...patch, avatarVersion: ++this.avatarSequence };
-      if (patch.metadata)
-        next.metadata = { ...old.metadata, ...patch.metadata };
-      this.userStates.set(fold(nick), next);
-      this.emit("user-state", {
-        nick,
-        ...next,
-        avatarVersion: next.avatarVersion,
-        key: patch.metadata ? "avatar" : undefined,
-        value: patch.metadata?.avatar,
-      });
+      const old=this.userStates.get(fold(nick))||{},next={...old,...patch};
+      if(patch.metadata)next.metadata={...old.metadata,...patch.metadata};
+      const different=(a,b)=>a!==b&&(typeof a!=='object'||typeof b!=='object'||JSON.stringify(a)!==JSON.stringify(b));
+      if(!Object.keys(patch).some(key=>different(old[key],next[key])))return;
+      const policy=require('./avatar-policy'),published=state=>policy.normalizePhoto(state.metadata?.avatar)||policy.normalizePhoto(state.metadata?.['avatar-url']);
+      const avatarChanged=published(old)!==published(next)||policy.normalizePhoto(old.legacyPhoto,true)!==policy.normalizePhoto(next.legacyPhoto,true);
+      if(avatarChanged)next.avatarVersion=++this.avatarSequence;
+      this.userStates.set(fold(nick),next);
+      const{avatarVersion,...view}=next;
+      this.emit('user-state',{nick,...view,...(avatarChanged?{avatarVersion}:{}),key:patch.metadata?'avatar':undefined,value:patch.metadata?.avatar});
     }
     accountState(nick,account){
       nick=String(nick||'').split('!')[0];if(!nick)return;account=typeof account==='string'&&!['*','0'].includes(account)?account:'';
@@ -161,6 +159,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
     connect() {
       if (this.socket && !this.socket.destroyed)
         throw new Error("La red ya está conectada.");
+      clearImmediate(this.receiveScheduled);this.receiveScheduled=null;this.byteBuffer=Buffer.alloc(0);
       this.networkName=undefined;this.serverName=undefined;
       this.lastPublishedAvatar = undefined;
       this.background.clear();
@@ -353,6 +352,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         this.emit("problem", e.message);
       });
       this.socket.on("close", () => {
+        clearImmediate(this.receiveScheduled);this.receiveScheduled=null;
         const reason=this.closed?undefined:this.lastConnectionError||"El servidor cerró la conexión sin indicar el motivo.";
         if(reason&&!this.lastConnectionError)this.reportConnectionError(reason);
         clearTimeout(this.capTimer);
@@ -423,13 +423,12 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       }
     }
     receive(data) {
-      this.byteBuffer = Buffer.concat([
-        this.byteBuffer,
-        Buffer.isBuffer(data) ? data : Buffer.from(data),
-      ]);
+      const chunk=Buffer.isBuffer(data)?data:Buffer.from(data);
+      if(chunk.length)this.byteBuffer=Buffer.concat([this.byteBuffer,chunk]);
       if (this.byteBuffer.length > 131072)
         return this.fail("Respuesta del servidor demasiado grande.");
-      let i;
+      if(this.receiveScheduled)return;
+      let i,processed=0;const started=performance.now();
       while ((i = this.byteBuffer.indexOf(10)) >= 0) {
         const b = this.byteBuffer.subarray(0, i);
         this.byteBuffer = this.byteBuffer.subarray(i + 1);
@@ -451,6 +450,8 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
           } catch (e) {
             this.fail(e.message);
           }
+        processed++;
+        if((processed>=128||processed>=16&&performance.now()-started>=6)&&this.byteBuffer.indexOf(10)>=0){const socket=this.socket;socket?.pause?.();this.receiveScheduled=setImmediate(()=>{this.receiveScheduled=null;this.receive(Buffer.alloc(0));if(!this.receiveScheduled&&this.socket===socket)socket?.resume?.();});return;}
       }
     }
     sendRaw(line, { statusCommand = false } = {}) {

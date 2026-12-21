@@ -40,6 +40,9 @@ jobs:
       - name: Test clean Status, topic bytes and operator ban options
         run: node scripts/smoke-status-clean-desktop.js
         timeout-minutes: 2
+      - name: Test large room typing and bounded user lists
+        run: node scripts/smoke-large-room-desktop.js
+        timeout-minutes: 2
       - name: Test message priority over Notify and slow photos
         run: node scripts/smoke-message-priority-desktop.js
         timeout-minutes: 2
@@ -229,6 +232,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
           node scripts/smoke-status-clean-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged large room typing
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
+          node scripts/smoke-large-room-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test packaged message priority over Notify and photos
         timeout-minutes: 2

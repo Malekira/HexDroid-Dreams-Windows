@@ -49,7 +49,7 @@ function fixture() {
       }),
   };
 }
-test("Automatic thumbnails use announced metadata instead of the nick template and respect an explicit removal", async () => {
+test("Automatic thumbnails use announced metadata instead of the nick template and use the old template only when no link is supplied", async () => {
   const f = fixture();
   f.client.userStates.set("alice", {
     account:"Alice",
@@ -63,8 +63,8 @@ test("Automatic thumbnails use announced metadata instead of the nick template a
     metadata: { avatar: "" },
     avatarVersion: 2,
   });
-  assert.equal((await f.load()).empty, true);
-  assert.equal(f.requests.length, 1);
+  assert.ok((await f.load()).image);
+  assert.deepEqual(f.requests,["https://photos.example/announced.png?v=2","https://photos.example/Alice.png"]);
 });
 test("A download that completes after newer metadata arrives cannot replace the new avatar", async () => {
   const f = fixture();
@@ -141,4 +141,8 @@ test('Account confirmation during registration defers photos until the connectio
  const f=fixture();f.client.userStates.set('alice',{account:'Alice',metadata:{avatar:'https://photos.example/current.png'}});f.client.ready=false;
  assert.equal((await f.load()).deferred,true);assert.equal(f.requests.length,0);
  f.client.ready=true;assert.ok((await f.load()).image);assert.equal(f.requests.length,1);
+});
+
+test('A valid published URL that returns an error never falls back to a stale image',async()=>{
+ const f=fixture();f.client.userStates.set('alice',{account:'Alice',metadata:{avatar:'https://photos.example/current.png'},avatarVersion:1});f.context.web.request=async url=>{f.requests.push(url);return{status:404,body:Buffer.alloc(0)};};await assert.rejects(f.load(),/404/);assert.deepEqual(f.requests,['https://photos.example/current.png']);
 });

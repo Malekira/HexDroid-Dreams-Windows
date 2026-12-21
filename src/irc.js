@@ -95,8 +95,12 @@ class IrcClient extends EventEmitter {
   }
   join(channel) { token(channel, 'Sala'); if (!/^[#&+!]/.test(channel)) throw new Error('La sala debe empezar por #.'); this.sendRaw(`JOIN ${channel}`); }
   userList(channel) {
-    const group = this.members.get(fold(channel));
-    this.emit('users', { target: channel, users: group ? [...group.values()].sort((a,b) => a.localeCompare(b)) : [], prefixes:this.prefixes, prefixModes:this.prefixModes });
+    const group=this.members.get(fold(channel)),key=fold(channel);
+    if(!this.pendingUserLists){this.pendingUserLists=new Map();this.on('status',event=>{if(event.state==='disconnected'){for(const timer of this.pendingUserLists.values())clearTimeout(timer);this.pendingUserLists.clear();}});}
+    const emit=()=>{this.pendingUserLists.delete(key);const live=this.members.get(key);this.emit('users',{target:channel,users:live?[...live.values()].sort((a,b)=>a.localeCompare(b)):[],prefixes:this.prefixes,prefixModes:this.prefixModes});};
+    if((group?.size||0)>150){if(!this.pendingUserLists.has(key)){const timer=setTimeout(emit,25);timer.unref();this.pendingUserLists.set(key,timer);}return;}
+    clearTimeout(this.pendingUserLists.get(key));this.pendingUserLists.delete(key);
+    this.emit('users',{target:channel,users:group?[...group.values()].sort((a,b)=>a.localeCompare(b)):[],prefixes:this.prefixes,prefixModes:this.prefixModes});
   }
   handle(m) {
     const { command: c, params: p, nick } = m;const mask=/^[^!]+!([^@]*)@(.+)$/.exec(m.prefix||''),identity=mask?{ident:mask[1],host:mask[2]}:{};

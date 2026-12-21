@@ -8,10 +8,10 @@ test('Chat legacy GECOS decodes only a photo path from the official hosts',()=>{
  for(const value of ['https://evil.example/a.png','//evil.example/a.png','https://images.chateagratis.net.evil.example/a.png','?v=1','#'])assert.equal(legacyPhoto(encode(value)),null);
  assert.equal(legacyPhoto('Nombre real normal'),null);assert.equal(normalizePhoto('file:///tmp/image.png'),null);
 });
-test('Avatar resolution prioritizes metadata, handles removal, and versions the official fallback without changing explicit metadata versions',()=>{
+test('Avatar resolution prioritizes usable metadata, falls back when absent, and versions the official fallback without changing explicit metadata versions',()=>{
  const template='https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png',state={account:'ALIce',metadata:{avatar:'https://chat-avatars.chateagratis.net/published.png?v=123'},legacyPhoto:'/legacy.png',avatarVersion:3};
  assert.equal(resolveAvatar({state,nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/published.png?v=123');
- assert.equal(resolveAvatar({state:{account:'Alice',metadata:{avatar:''},legacyPhoto:'/legacy.png'},nick:'Alice',template}).url,null);
+ assert.equal(resolveAvatar({state:{account:'Alice',metadata:{avatar:''},legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
  assert.equal(resolveAvatar({state:{account:'Alice',legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
  assert.equal(resolveAvatar({state:{account:'ALIce'},nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/avatar/Chat/ALIce.png?v=2');
  assert.notEqual(resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:120000}).url,resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:180000}).url);
@@ -39,11 +39,18 @@ test('VicioChat resolves authenticated account hashes independently of visible n
  assert.equal(resolveAvatar({...options,nick:'Otro'}).url,result.url);
  assert.equal(resolveAvatar({...options,state:{}}).url,null);
  assert.equal(resolveAvatar({...options,host:'irc.other.example'}).url,null);
- assert.equal(resolveAvatar({...options,state:{account,metadata:{avatar:''}}}).url,null);
+ assert.equal(resolveAvatar({...options,state:{account,metadata:{avatar:''}}}).url,result.url);
 });
 
 test('VicioChat detection uses advertised network or server names for aliases',()=>{
  const options={host:'127.0.0.1',nick:'VisibleNick',state:{account:'Registered'},automatic:true,now:60000};
  for(const source of [{networkName:'VicioChat'},{serverName:'orion.viciochat.org'}])assert.equal(resolveAvatar({...options,...source}).source,'provider');
  assert.equal(resolveAvatar({...options,networkName:'OtherNetwork',serverName:'viciochat.org.evil.example'}).url,null);
+});
+
+test('Photo fallback is used only without a usable metadata URL and never for unauthenticated users',()=>{
+ const base={nick:'Visible',state:{account:'Registered'},template:'https://photos.example/{nick}.png',automatic:true};
+ for(const avatar of ['',null,'#','not-a-url'])assert.equal(resolveAvatar({...base,state:{account:'Registered',metadata:{avatar}}}).url,'https://photos.example/Registered.png');
+ assert.equal(resolveAvatar({...base,state:{account:'Registered',metadata:{avatar:'', 'avatar-url':'https://cdn.example/current.png?v=2'}}}).url,'https://cdn.example/current.png?v=2');
+ assert.equal(resolveAvatar({...base,state:{account:'',metadata:{avatar:''}}}).url,null);
 });

@@ -379,15 +379,15 @@
         c.profileVisible,
         profile(w.id)?.ownNickColor,
         profile(w.id)?.mentionHighlightColor,
-        c.users,
         c.topic,
         c.modes,
         n.state,
         c.joined,
         c.muted,
-        { ...s, dictionary: undefined, nickCompletion: undefined },
+        window.dreamsSettingsRevision,
       ]);
     if (signature === w.signature) {
+      w.renderRoster?.();
       if (w.avatarRevision !== n.avatarRevision) {
         for (const button of w.mirror.querySelectorAll(
           ".mdi-user[data-nick]",
@@ -414,7 +414,7 @@
     }
     w.signature = signature;
     w.avatarRevision = n.avatarRevision;
-    w.mirror.replaceChildren();
+    w.mirror.replaceChildren();w.renderRoster=null;
     w.mirror.hidden = false;
     if (c.topic && s.showTopic !== false) {
       const topic = el("section", "topic-panel mdi-topic"),
@@ -567,46 +567,18 @@
       };
       users.firstElementChild.append(magnify);
       users.append(search);
-      search.oninput = () => {
-        c.userQuery = search.value;
-        for (const b of users.querySelectorAll(".mdi-user"))
-          b.hidden = !fold(b.dataset.nick).includes(fold(search.value));
+      const usersList=el('div','user-list');users.append(usersList);
+      let source,query,names=[],view='',scrollFrame,prefixes;
+      const rank=user=>{const i=n.prefixes.indexOf(user[0]);return i<0?999:i;};
+      const draw=()=>{
+        const filter=fold(c.userQuery||'');if(source!==c.users||query!==filter||prefixes!==n.prefixes){source=c.users;query=filter;prefixes=n.prefixes;names=[...c.users].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).filter(raw=>fold(bareNick(raw,n)).includes(filter));view='';users.querySelector('.mdi-users-title').textContent=c.kind==='private'?'Contacto':'Contactos · '+c.users.length;}
+        const virtual=names.length>150,start=virtual?Math.max(0,Math.min(names.length-1,Math.floor(usersList.scrollTop/44))-10):0,end=virtual?Math.min(names.length,start+Math.ceil((usersList.clientHeight||600)/44)+20):names.length;
+        const signature=[start,end,n.avatarRevision].join('|');if(view===signature)return;view=signature;usersList.classList.toggle('virtual-users',virtual);const nodes=[];
+        const spacer=count=>{if(!count)return;const item=el('div','user-list-spacer');item.style.height=count*44+'px';nodes.push(item);};if(virtual)spacer(start);
+        for(const raw of names.slice(start,end)){const name=bareNick(raw,n),button=el('button','mdi-user'+(rank(raw)<999?' operator':''));button.setAttribute('aria-label','Perfil de '+name+' en '+c.name);button.dataset.nick=name;const picture=el('span','user-avatar'),photo=avatarFor(w.id,name),image=el('img');image.src=photo||'assets/user-silhouette.svg';image.alt=photo?name:'Sin foto';picture.append(image);button._photo=photo;button.append(picture,el('span','user-name',raw));nodes.push(button);}
+        if(virtual)spacer(names.length-end);usersList.replaceChildren(...nodes);
       };
-      const usersList = el("div", "user-list");
-      users.append(usersList);
-      const rank = (user) => {
-        const i = n.prefixes.indexOf(user[0]);
-        return i < 0 ? 999 : i;
-      };
-      const names = [...c.users].sort(
-        (a, b) => rank(a) - rank(b) || a.localeCompare(b),
-      );
-      for (const raw of names) {
-        const name = bareNick(raw, n),
-          b = el("button", "mdi-user");
-        b.type = "button";
-        b.dataset.mdiUser = name;
-        b.classList.toggle("operator", !!statusPrefix(raw, n));
-        b.setAttribute("aria-label", "Perfil de " + name + " en " + c.name);
-        const picture = el(
-            "span",
-            "user-avatar",
-            "",
-          ),
-          source = avatarFor(w.id, name);
-        if(!source){const icon=el('img');icon.src='assets/user-silhouette.svg';icon.alt='Sin foto';picture.append(icon);}
-        b.dataset.nick = name;
-        b.hidden = !!c.userQuery && !fold(name).includes(fold(c.userQuery));
-        b._photo = source;
-        if (source) {
-          const img = el("img");
-          img.src = source;
-          img.alt = name;
-          picture.replaceChildren(img);
-        }
-        b.append(picture, el("span", "user-name", raw));
-        usersList.append(b);
-      }
+      w.renderRoster=draw;search.oninput=()=>{c.userQuery=search.value;usersList.scrollTop=0;draw();};usersList.addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=null;draw();});},{passive:true});draw();
       const resizer = el("div", "resizer mdi-users-resizer");
       resizer.tabIndex = 0;
       resizer.setAttribute("role", "separator");
@@ -847,4 +819,5 @@
     for (const w of windows.values()) apply(w);
   }).observe(desktop);
   render();
+window.refreshDreamsMirrorRosters=(id,target)=>{for(const w of windows.values())if(w.id===id&&fold(w.target)===fold(target)&&!isActive(w)&&!w.minimized&&!w.covered)w.renderRoster?.();};
 })();

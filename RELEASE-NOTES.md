@@ -1,3 +1,14 @@
+# DreamsIRC Windows 3.9.2
+
+- Salas grandes: lista de usuarios con filas visibles y scroll completo, búsqueda sobre toda la lista y navegación por teclado. También se limita la lista de las ventanas en mosaico.
+- Las fotos actualizan sus imágenes sin reconstruir el historial; se cargan las de usuarios visibles, interlocutores recientes y perfiles abiertos. Los datos repetidos no invalidan fotos ya cargadas.
+- Los cambios de roster se agrupan y las ráfagas IRC se procesan por tandas, cediendo tiempo para escribir y enviar mensajes. Los estados individuales de usuarios no provocan redibujados completos del chat.
+- Ctrl + + (también Ctrl + =) aumenta la letra del chat; Ctrl + − la reduce. Se conserva el tamaño al reiniciar y no se modifica el zoom de la aplicación.
+- Fotos: un enlace válido de metadatos tiene prioridad. Si no hay enlace utilizable, se emplea el método anterior (datos de perfil/proveedor de la red/plantilla). Una descarga fallida de un enlace válido no activa el respaldo. Sigue siendo necesaria una cuenta autenticada.
+- Comprobaciones nuevas: 2000 usuarios en Chromium; 2001 usuarios, 1500 respuestas WHOX y mensajes mientras se escribe en Electron; conservación de todas las líneas IRC al ceder tiempo al envío.
+
+Sigue pendiente identificar la consulta web de los datos adicionales del perfil de VicioChat; se necesita la URL de la página donde se abre esa ficha. No se incorporan endpoints sin confirmar.
+
 # DreamsIRC Windows 3.9.1
 
 - Fotos: los perfiles abiertos en WHOIS o en el panel lateral participan en la cola de fotos aunque el usuario no esté en la sala activa. El perfil se refresca al completarse la descarga. Se verifica expresamente Ozuna desde Status, con una lista de usuarios vacía, distinguiendo la foto real de la silueta.

@@ -1065,3 +1065,19 @@ test('Multimedia buttons recognize tagged recordings, GIF, videos and YouTube wi
  expect(await page.evaluate(()=>window.__mediaRequest)).toBeUndefined();
  await page.getByRole('button',{name:'Escuchar audio',exact:true}).click();await expect(page.locator('audio.message-audio')).toBeVisible();await expect(page.locator('audio.message-audio')).not.toHaveAttribute('autoplay');
 });
+
+test('Large room limits visible roster work while typing and receiving activity',async({page})=>{
+ await page.goto('http://127.0.0.1:4173');await addNetwork(page);
+ const result=await page.evaluate(()=>{const id=active.id,users=Array.from({length:2000},(_,i)=>'User'+String(i).padStart(4,'0'));window.__emit({id,type:'users',target:active.target,users});for(let i=0;i<200;i++)window.__emit({id,type:'message',target:active.target,nick:users[i],text:'Mensaje '+i});render();const parts={};for(const name of ['renderUsers','renderMessages','renderHeader','renderSidebar']){const original=window[name];window[name]=(...args)=>{const a=performance.now();const r=original(...args);parts[name]=(parts[name]||0)+performance.now()-a;return r;};}const start=performance.now();for(let i=0;i<20;i++){network(id).userStates||={};network(id).userStates.user0001={account:'User0001'};network(id).avatars||={};network(id).avatars.user0001='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="'+(i%2?'red':'blue')+'"/></svg>');network(id).avatarRevision=(network(id).avatarRevision||0)+1;window.refreshDreamsAvatarViews(id,'User0001');}return{ms:performance.now()-start,parts,rows:document.querySelectorAll('#user-list .user-button').length};});
+ console.log('Large room render:',JSON.stringify(result));expect(result.rows).toBeLessThan(80);expect(result.parts.renderMessages||0).toBe(0);await expect(page.locator('#user-count')).toHaveText('2000');await page.locator('#user-list').evaluate(e=>e.scrollTop=e.scrollHeight);await expect(page.locator('#user-list').getByRole('button',{name:'User1999',exact:true})).toBeVisible();
+ await page.locator('#message-input').fill('Mensaje bajo carga');await page.locator('#message-input').press('Enter');await expect.poll(()=>page.evaluate(()=>window.__sent.at(-1)?.text)).toBe('Mensaje bajo carga');
+});
+
+test('Ctrl plus and minus change the chat font, keep the draft and persist without browser zoom',async({page})=>{
+ await page.goto('http://127.0.0.1:4173');await addNetwork(page);await page.locator('#message-input').fill('Mi borrador');await page.keyboard.press('Control+=');await expect(page.locator('html')).toHaveCSS('--font-size','15px');await page.keyboard.press('Control+Shift+Equal');await expect(page.locator('html')).toHaveCSS('--font-size','16px');await page.keyboard.press('Control+-');await expect(page.locator('html')).toHaveCSS('--font-size','15px');await expect(page.locator('#message-input')).toHaveValue('Mi borrador');expect(await page.evaluate(()=>innerWidth)).toBe(1280);await page.reload();await expect(page.locator('html')).toHaveCSS('--font-size','15px');
+});
+
+test('Large inactive rosters remain bounded when rooms are tiled',async({page})=>{
+ await page.goto('http://127.0.0.1:4173');await addNetwork(page);await page.evaluate(()=>{const id=active.id;window.__emit({id,type:'users',target:'#dreams',users:Array.from({length:2000},(_,i)=>'Nick'+String(i).padStart(4,'0'))});arrangeDreamsWindows('tile');render();});
+ const mirror=page.locator('.mdi-window[data-target="#dreams"] .mdi-users');await expect(mirror).toBeVisible();expect(await mirror.locator('.mdi-user').count()).toBeLessThan(80);await expect(mirror.locator('.mdi-users-title')).toContainText('2000');const list=mirror.locator('.user-list');await list.evaluate(e=>e.scrollTop=e.scrollHeight);await expect(mirror.getByRole('button',{name:'Perfil de Nick1999 en #dreams',exact:true})).toBeVisible();
+});
