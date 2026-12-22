@@ -19,7 +19,7 @@ async function run(){
   await install();expect(JSON.parse(fs.readFileSync(path.join(data,'ignored-users.json'),'utf8')).networks['viciochat.org']).toEqual(['ignorednick']);expect(fs.readFileSync(path.join(data,'addon-preservado.mrc'),'utf8')).toContain('intacto');
   console.log('PASS: instalación con ruta con espacios, actualización descargada con integridad, rechazo de descarga corrupta, reinicio solo explícito y reinstalación sin borrar datos.');
  }finally{
-  if(app)await app.close();server.close();const uninstaller=path.join(installation,'Uninstall DreamsIRC Windows.exe');if(fs.existsSync(uninstaller))await execFile(uninstaller,['/S','_?='+installation],{timeout:60000}).catch(()=>{});fs.rmSync(sentinel,{force:true});fs.rmSync(temporary,{recursive:true,force:true,maxRetries:10,retryDelay:500});
+  if(app)await app.close();server.close();const uninstaller=path.join(installation,'Uninstall DreamsIRC Windows.exe');if(fs.existsSync(uninstaller)){await execFile(uninstaller,['/S'],{timeout:60000});await expect.poll(()=>fs.existsSync(path.join(installation,'.dreams-installed')),{timeout:30000}).toBe(false);expect(fs.readFileSync(sentinel,'utf8')).toBe('Conservar datos existentes');}fs.rmSync(sentinel,{force:true});fs.rmSync(temporary,{recursive:true,force:true,maxRetries:10,retryDelay:500});
  }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
