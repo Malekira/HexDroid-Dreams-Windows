@@ -1,3 +1,11 @@
+# DreamsIRC Windows 3.9.3
+
+- Instalador por usuario para Windows x64, accesos directos y desinstalación. Conserva la carpeta de datos de las versiones portátiles, redes, cuentas, ignorados, historial y complementos.
+- Ayuda → Buscar actualizaciones: comprobación automática después del arranque y diaria; descarga, progreso y reinicio para instalar mediante acciones explícitas. No se instala al cerrar normalmente.
+- Distribución de versiones estables desde GitHub Releases con electron-updater, comprobación de integridad del instalador y recuperación ante errores de descarga.
+- Se mantiene el ZIP portátil; permite descargar el instalador para habilitar la actualización integrada.
+- Pruebas de instalación real, descarga válida y corrupta, reinstalación, conservación de datos y controles de actualización.
+
 # DreamsIRC Windows 3.9.2
 
 - Salas grandes: lista de usuarios con filas visibles y scroll completo, búsqueda sobre toda la lista y navegación por teclado. También se limita la lista de las ventanas en mosaico.

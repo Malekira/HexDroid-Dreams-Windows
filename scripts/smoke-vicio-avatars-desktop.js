@@ -24,7 +24,7 @@ async function run(){
    const {WebClient}=process.mainModule.require(app.getAppPath()+'/src/services/web');WebClient.prototype.request=async url=>{global.__avatarUrls.push(url);return{status:200,body:image};};
   });
   await require('./local-irc-fixture').connect(page,{nick:'Me',port:server.address().port,channels:'#test',name:'Vicio por alias'});
-  expect(await page.evaluate(()=>appVersion)).toBe('3.9.2');
+  expect(await page.evaluate(()=>appVersion)).toBe('3.9.3');
   await expect.poll(()=>page.evaluate(()=>network(active.id).userStates?.me?.account),{timeout:15000}).toBe('RegisteredMe');
   await expect.poll(()=>page.evaluate(()=>!!network(active.id).avatars?.me),{timeout:20000}).toBe(true);
   await expect.poll(()=>page.evaluate(()=>!!network(active.id).avatars?.alice),{timeout:20000}).toBe(true);

@@ -21,7 +21,7 @@ try {
   );
   app.exit(1);
 }
-let historyWindow;
+let historyWindow, appUpdates;
 let configRevision=0;
 let window,
   store,
@@ -301,6 +301,13 @@ else {
       register("app:quit", () => {
         app.quit();
       });
+      const installed=process.platform==='win32'&&app.isPackaged&&fs.existsSync(path.join(path.dirname(app.getPath('exe')),'.dreams-installed'));
+      const updater=installed?require('electron-updater').autoUpdater:null;
+      const {AppUpdates}=require('./services/app-updates');
+      appUpdates=new AppUpdates({version:app.getVersion(),installed,updater,openInstaller:url=>shell.openExternal(url),install:()=>updater.quitAndInstall(false,true)});
+      appUpdates.on('state',state=>emit(null,'app-update',state));
+      register('app:update',name=>appUpdates.action(name));
+      appUpdates.start();
       app.setAppUserModelId("org.hexdreams.irc");
       createWindow();
       if (app.commandLine.getSwitchValue("ozone-platform") !== "headless") {
@@ -329,6 +336,7 @@ else {
     quitting = true;
     electron.globalShortcut.unregisterAll();
     if(store&&config)try{config.workspace={networks:[],active:null};store.save(config);}catch(error){log(error.message);}
+    appUpdates?.close();
     runtime?.close();
     tray?.destroy();
     log("Cierre normal");

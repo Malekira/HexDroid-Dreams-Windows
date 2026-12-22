@@ -1,4 +1,4 @@
-name: Build Windows portable
+name: Build Windows installer and portable
 on:
   workflow_dispatch:
   push:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 22
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -255,6 +255,21 @@ jobs:
           node scripts/smoke-topic-roundtrip-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: node scripts/package-artifacts.js
+      - name: Build Windows installer and update manifest
+        run: npm run build:installer
+        timeout-minutes: 5
+      - name: Test real installation, verified update download and data preservation
+        run: node scripts/smoke-installer-desktop.js
+        timeout-minutes: 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DreamsIRC-Installer-x64
+          path: |
+            dist/installer/*.exe
+            dist/installer/*.blockmap
+            dist/installer/latest.yml
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: DreamsIRC-Windows-x64
@@ -273,6 +288,10 @@ jobs:
         with:
           name: DreamsIRC-Windows-x64
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: DreamsIRC-Installer-x64
+          path: release/installer
       - name: Publish tested Windows download
         env:
           GH_TOKEN: ${{ github.token }}
@@ -281,7 +300,8 @@ jobs:
           displayVersion=$(node -p "require('./package.json').version.replace(/\.0$/, '')")
           file="DreamsIRC-${version}-Windows-x64.zip"
           (cd release && sha256sum "$file" > "${file%.zip}.sha256")
-          gh release create "dreams-windows-v${version}" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "extras/UNO_Basico_v1.hex" "extras/UNO-LEEME.md" "extras/UNO_Completo_v3.hex" "extras/UNO_Completo_v3-LEEME.md" "docs/downloads/UNO_Completo_v3.zip" "addons/Control_Privados_mIRC_v92.mrc" "docs/downloads/Control_Privados_mIRC_v92.zip" \
+          (cd release/installer && sha256sum DreamsIRC-Setup-x64.exe > DreamsIRC-Setup-x64.sha256)
+          gh release create "dreams-windows-v${version}" "release/installer/DreamsIRC-Setup-x64.exe" release/installer/*.blockmap "release/installer/latest.yml" "release/installer/DreamsIRC-Setup-x64.sha256" "release/$file" "release/${file%.zip}.sha256" "extras/Buscaminas_Competencia_v1.hex" "extras/BUSCAMINAS-LEEME.md" "extras/UNO_Basico_v1.hex" "extras/UNO-LEEME.md" "extras/UNO_Completo_v3.hex" "extras/UNO_Completo_v3-LEEME.md" "docs/downloads/UNO_Completo_v3.zip" "addons/Control_Privados_mIRC_v92.mrc" "docs/downloads/Control_Privados_mIRC_v92.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "DreamsIRC ${displayVersion} para Windows" \
             --notes-file RELEASE-NOTES.md --latest

@@ -1,10 +1,10 @@
 # DreamsIRC Windows
 
-Cliente IRC de escritorio creado desde cero. Versión **3.9.2**, con IRC y sistemas avanzados.
+Cliente IRC de escritorio creado desde cero. Versión **3.9.3**, con IRC y sistemas avanzados.
 
 Este repositorio contiene exclusivamente el proyecto Windows activo. El proyecto Android está en [Malekira/HexDroid-Dreams-Android](https://github.com/Malekira/HexDroid-Dreams-Android).
 
-**[Descargar la versión Windows](https://github.com/Malekira/HexDroid-Dreams-Windows/releases/tag/dreams-windows-v3.9.2)**
+**[Descargar la versión Windows](https://github.com/Malekira/HexDroid-Dreams-Windows/releases/tag/dreams-windows-v3.9.3)**
 
 ## Abrir en Windows
 
@@ -139,3 +139,9 @@ Comandos → Seguimiento de usuarios permite seguir nick exacto, host parcial o 
 La búsqueda de seguimiento no envía WHO global. Reutiliza observaciones de salas visibles y completa datos con WHOIS individuales, uno cada 15 segundos por servidor y esperando respuesta o timeout. Los sondeos por nick se espacian en rondas de al menos cinco minutos.
 
 Sistema agrupa Status, WHOIS/WHO, registros locales, servicios reconocidos y entradas internas de scripts. Un privado puede moverse manualmente a Sistema o Privados desde su menú contextual. En Configuración → NOTICE se puede activar una ventana adicional de NOTICE por red, conservando los destinos originales.
+
+## Instalación y actualizaciones
+
+Descarga `DreamsIRC-Setup-x64.exe` desde la versión publicada. El instalador crea accesos directos y permite desinstalar desde Windows. Se instala por usuario y utiliza la misma carpeta de datos existente: `%APPDATA%\HexDroidDreams-Desktop`. No es necesario copiar archivos ni trasladar la configuración.
+
+En **Ayuda → Buscar actualizaciones**, descarga la nueva versión y pulsa **Reiniciar e instalar** cuando quieras aplicarla. La búsqueda automática empieza un minuto después del arranque y se repite diariamente; no descarga ni instala sin tu acción. Si cierras normalmente sin instalar, la actualización no se aplica por sorpresa. Las actualizaciones y la desinstalación conservan los datos personales. El ZIP portátil sigue disponible; para habilitar las actualizaciones instala una vez la aplicación.

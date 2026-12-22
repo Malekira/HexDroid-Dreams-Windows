@@ -24,7 +24,7 @@
       <details class="menu"><summary>Archivo</summary><div class="menu-popup"><button data-action="add-network">Nueva red <kbd>Ctrl+N</kbd></button><button data-action="logs">Abrir carpeta de diagnóstico</button><hr><button data-action="quit">Salir</button></div></details>
       <details class="menu"><summary>Ver</summary><div class="menu-popup"><button data-action="toggle-privates">Mostrar / ocultar panel izquierdo <kbd>Ctrl+P</kbd></button><button data-action="toggle-users">Mostrar / ocultar usuarios <kbd>Ctrl+U</kbd></button><button data-action="settings">Apariencia y disposición</button></div></details>
       <details class="menu"><summary>Red</summary><div class="menu-popup"><button data-action="connection">Conectar / desconectar</button><button data-action="join">Entrar en una sala <kbd>Ctrl+J</kbd></button><button data-action="networks">Administrar redes</button></div></details>
-      <details class="menu"><summary>Ayuda</summary><div class="menu-popup"><button data-action="help">Comandos y atajos</button><button data-action="about">Acerca de DreamsIRC Windows</button></div></details>
+      <details class="menu"><summary>Ayuda</summary><div class="menu-popup"><button data-action="help">Comandos y atajos</button><button id="app-update-menu" data-action="app-updates">Buscar actualizaciones</button><button data-action="about">Acerca de DreamsIRC Windows</button></div></details>
     </nav>
     <label class="network-picker">Red <select id="network-select" aria-label="Red activa"></select></label>
     <button class="settings-top" data-action="settings" aria-label="Abrir configuración" title="Configuración (Ctrl+,)"><span aria-hidden="true">⚙</span></button>
@@ -95,6 +95,7 @@
   <script src="navigation-ui.js"></script><script src="user-history-ui.js"></script><script src="metadata-ui.js"></script>
   <script src="network-footer-ui.js"></script>
   <script src="contacts-panel-ui.js"></script><script src="photo-account-ui.js"></script>
+  <script src="app-updates-ui.js"></script>
   <script src="floating-windows-ui.js"></script>
 </body>
 </html>
