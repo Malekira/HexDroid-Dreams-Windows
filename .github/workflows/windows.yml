@@ -20,6 +20,14 @@ jobs:
       - run: npm ci
       - run: node scripts/install-electron.cjs
       - run: npm test
+      - run: npm run build:win
+      - run: node scripts/package-artifacts.js
+      - name: Build Windows installer and update manifest
+        run: npm run build:installer
+        timeout-minutes: 5
+      - name: Test real installation, verified update download and data preservation
+        run: node scripts/smoke-installer-desktop.js
+        timeout-minutes: 4
       - run: npm run test:desktop
         timeout-minutes: 3
       - name: Test accounts, Autoaway, Eventos and WHOX
@@ -88,7 +96,6 @@ jobs:
           $env:CHROMIUM_PATH = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
           npm run test:ui
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - run: npm run build:win
       - name: Verify packaged launch without debugger
         shell: pwsh
         run: |
@@ -254,13 +261,6 @@ jobs:
           $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
           node scripts/smoke-topic-roundtrip-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - run: node scripts/package-artifacts.js
-      - name: Build Windows installer and update manifest
-        run: npm run build:installer
-        timeout-minutes: 5
-      - name: Test real installation, verified update download and data preservation
-        run: node scripts/smoke-installer-desktop.js
-        timeout-minutes: 4
       - uses: actions/upload-artifact@v4
         with:
           name: DreamsIRC-Installer-x64
