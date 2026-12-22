@@ -12,7 +12,7 @@ async function run(){
  try{
   await install();app=await electron.launch({executablePath:path.join(installation,'DreamsIRC.exe'),args:['--user-data-dir='+data]});const page=await app.firstWindow();await page.waitForFunction(()=>window.dreams?.update);expect((await page.evaluate(()=>window.dreams.update('status'))).installed).toBe(true);
   // Only this test overrides the public GitHub provider, with a local fixture.
-  await app.evaluate(({app},url)=>{require(require('node:path').join(app.getAppPath(),'node_modules','electron-updater')).autoUpdater.setFeedURL({provider:'generic',url});},'http://127.0.0.1:'+server.address().port+'/');
+  await app.evaluate(({app},url)=>{process.mainModule.require(app.getAppPath()+'/node_modules/electron-updater').autoUpdater.setFeedURL({provider:'generic',url});},'http://127.0.0.1:'+server.address().port+'/');
   await page.evaluate(()=>window.dreams.update('check'));expect((await page.evaluate(()=>window.dreams.update('status'))).phase).toBe('available');await page.evaluate(()=>window.dreams.update('download'));await expect.poll(()=>page.evaluate(async()=>(await window.dreams.update('status')).phase),{timeout:30000}).toBe('error');
   bad=false;await page.evaluate(()=>window.dreams.update('check'));await page.evaluate(()=>window.dreams.update('download'));await expect.poll(()=>page.evaluate(async()=>(await window.dreams.update('status')).phase),{timeout:90000}).toBe('ready');expect((await page.evaluate(()=>window.dreams.update('status'))).version).toBe('9.9.9');
   await app.close();app=null;
