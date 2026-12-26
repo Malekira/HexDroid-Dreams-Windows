@@ -24,7 +24,7 @@ async function run(){
   app=await electron.launch({args,env:{...process.env,XDG_CONFIG_HOME:root,XDG_CACHE_HOME:path.join(root,'cache')},timeout:20000,...(process.env.DREAMS_BINARY?{executablePath:process.env.DREAMS_BINARY}:{})});
   app.process().on('exit',(code,signal)=>console.log('Electron exit',code,signal));
   const page=await app.firstWindow(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  const fixture=require('./local-irc-fixture');await fixture.prepare(app,page);await fixture.connect(page,{nick:'Tester',port:server.address().port,channels:'#prueba',name:'Prueba mSL'});
+  const fixture=require('./local-irc-fixture');await fixture.prepare(app,page);await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1100,850));await fixture.connect(page,{nick:'Tester',port:server.address().port,channels:'#prueba',name:'Prueba mSL'});
   await expect(page.getByRole('button',{name:'@Tester',exact:true})).toBeVisible();
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},source);
   const imported=await page.evaluate(()=>window.dreams.advanced('script.mirc.import'));
@@ -72,6 +72,8 @@ async function run(){
   const retained=await page.evaluate(()=>{
    const id=active.id;for(let i=0;i<50;i++)workspace.addMessage(id,'#memoria',{text:'guardado '+i,historical:true});for(let i=0;i<800;i++)workspace.addMessage(id,'#memoria',{nick:'Alice',text:'nuevo '+i});choose(id,'#memoria');choose(id,'#prueba');choose(id,'#memoria');const c=conversation(id,'#memoria');return {count:c.messages.length,first:c.messages[0].text,last:c.messages.at(-1).text};
   });expect(retained).toEqual({count:850,first:'guardado 0',last:'nuevo 799'});
+  await expect(page.locator('#messages')).toContainText('nuevo 799');await expect(page.locator('#messages .message')).toHaveCount(400);
+  await page.getByRole('button',{name:'Ver mensajes anteriores',exact:true}).click();await page.getByRole('button',{name:'Ver mensajes anteriores',exact:true}).click();
   await expect(page.locator('#messages')).toContainText('guardado 0');await expect(page.locator('#messages')).toContainText('nuevo 799');
   expect(errors).toEqual([]);
   console.log('PASS: v87 original; privado retenido, aceptar y reproducir, rechazo sin abrir PV, diálogo, INI, autoaceptación y lista persistente desde el diálogo; sala con 50 antiguas + 800 nuevas sin recorte.');
