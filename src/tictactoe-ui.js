@@ -27,8 +27,8 @@
   panel.accept.hidden=!g||g.status!=='invited';panel.decline.hidden=panel.accept.hidden;panel.accept.disabled=!enabled;panel.decline.disabled=!enabled;
   panel.end.hidden=!g||!['playing','inviting'].includes(g.status);panel.again.hidden=!g||['playing','inviting','invited','disabled'].includes(g.status);panel.again.disabled=!enabled;panel.end.disabled=!enabled;panel.again.textContent=g?.solo?'Jugar otra vez':'Invitar a revancha';
  }
- window.addEventListener('resize',()=>{if(!panel?.root.open||panel.root.style.transform!=='none')return;const r=panel.root.getBoundingClientRect();panel.root.style.left=Math.max(0,Math.min(r.left,innerWidth-r.width))+'px';panel.root.style.top=Math.max(0,Math.min(r.top,innerHeight-r.height))+'px';});
- api.onEvent(e=>{
+ DreamsGameUI.resize('tictactoe',()=>{if(!panel?.root.open||panel.root.style.transform!=='none')return;const r=panel.root.getBoundingClientRect();panel.root.style.left=Math.max(0,Math.min(r.left,innerWidth-r.width))+'px';panel.root.style.top=Math.max(0,Math.min(r.top,innerHeight-r.height))+'px';});
+ DreamsGameUI.listen('tictactoe',e=>{
   if(e.type==='tictactoe'){
    if(!panel)create();owner=e.owner;games=e.games||[];enabled=e.enabled!==false;
    if(e.selected&&(e.focus||!current()||games.find(g=>g.id===e.selected)?.status==='invited'))selectedId=e.selected;

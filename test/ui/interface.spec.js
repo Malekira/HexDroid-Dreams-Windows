@@ -1091,3 +1091,15 @@ test('An unchanged late topic reply preserves editor selection and replaces on p
  await page.addInitScript(()=>{window.__topicGets=0;window.__topicText='\x02\x0304Topic original\x0f';window.dreams.advanced=async action=>{if(action==='room.settings.get'){window.__topicGets++;return{topic:window.__topicText,topicKnown:true,modesKnown:true,canEdit:true,canManage:true,ownModes:'o',modeOptions:[],modeValues:{},preferences:{},encoding:'utf8',topicLimit:600};}if(action==='status')return{scripts:[],mircScripts:[],transfers:[],debug:[]};return[];};});
  await page.goto('http://127.0.0.1:4173');await addNetwork(page);await page.evaluate(()=>window.openDreamsRoomSettings(active.id,'#general'));const editor=page.locator('#room-settings-dialog').getByRole('textbox',{name:'Topic de la sala',exact:true});await expect(editor).toBeVisible();await editor.evaluate(node=>node.select());await page.evaluate(()=>window.__emit({id:active.id,type:'topic',target:'#general',text:window.__topicText}));await expect.poll(()=>page.evaluate(()=>window.__topicGets)).toBeGreaterThanOrEqual(2);expect(await page.evaluate(()=>getSelection().toString())).toBe('Topic original');await editor.evaluate(node=>{const data=new DataTransfer();data.setData('text/plain',window.__topicText);node.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));});expect(await editor.evaluate(node=>node.value)).toBe('\x02\x0304Topic original\x0f');
 });
+
+test('Game interfaces load only on activation and disabled games stop their clocks',async({page})=>{
+ await page.addInitScript(()=>{window.__gameIntervals=new Set();const start=window.setInterval.bind(window),stop=window.clearInterval.bind(window);window.setInterval=(fn,ms,...args)=>{const id=start(fn,ms,...args);if(ms===250)window.__gameIntervals.add(id);return id;};window.clearInterval=id=>{window.__gameIntervals.delete(id);stop(id);};});
+ await page.goto('http://127.0.0.1:4173');await addNetwork(page);
+ expect(await page.locator('script[src="tictactoe-ui.js"],script[src="minesweeper-ui.js"],script[src="uno-ui.js"]').count()).toBe(0);
+ await page.evaluate(()=>{for(let i=0;i<100;i++)window.__emit({id:active.id,type:'message',target:active.target,nick:'Nora',text:'Texto '+i});window.__emit({type:'minesweeper',enabled:false,games:[]});});
+ expect(await page.locator('script[src="minesweeper-ui.js"]').count()).toBe(0);
+ await page.evaluate(()=>window.__emit({type:'minesweeper',owner:'addon',enabled:true,focus:true,games:[]}));await expect(page.locator('.minesweeper-dialog')).toBeVisible();expect(await page.evaluate(()=>window.__gameIntervals.size)).toBe(1);
+ await page.evaluate(()=>window.__emit({type:'minesweeper',owner:'addon',enabled:false,games:[]}));expect(await page.evaluate(()=>window.__gameIntervals.size)).toBe(0);
+ await page.evaluate(()=>window.__emit({type:'minesweeper',owner:'addon',enabled:true,focus:true,games:[]}));expect(await page.evaluate(()=>window.__gameIntervals.size)).toBe(1);
+ expect(await page.locator('script[src="minesweeper-ui.js"]').count()).toBe(1);expect(await page.locator('script[src="uno-ui.js"],script[src="tictactoe-ui.js"]').count()).toBe(0);
+});

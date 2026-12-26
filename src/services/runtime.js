@@ -104,16 +104,17 @@ class Runtime {
       changed:()=>this.emit(null,'script-commands',{commands:this.scriptCommands(),menus:this.scripts.menus()}),
     });
     this.roomSettings=new (require('./room-settings').RoomSettings)({client:id=>this.sessions.get(id),settings:()=>this.getConfig().settings,save:settings=>{const config=structuredClone(this.getConfig());config.settings=settings;this.saveConfig(config);this.emit(null,'preferences',{settings,patch:{roomModeration:settings.roomModeration}});},emit:(...args)=>this.emit(...args)});
-    this.games=new (require('../games/tictactoe').TicTacToe)({
-      client:id=>this.sessions.get(id),enabled:()=>[{id:'builtin-tictactoe',name:'Ta-Te-Ti'},...this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.tictactoe(?:\s|$)/.test(s.source))],
-      send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),
-      protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'tictactoe',data)
-    });
-    this.mines=new (require('../games/minesweeper').Minesweeper)({client:id=>this.sessions.get(id),enabled:()=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.minesweeper(?:\s|$)/.test(s.source)),send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'minesweeper',data)});
-    this.uno=new (require('../games/uno').Uno)({client:id=>this.sessions.get(id),enabled:()=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&/(?:^|\n)\s*game\.uno(?:\s|$)/.test(s.source)),send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>this.emit(null,'uno',data)});
-    this.scripts.on('changed',()=>this.uno?.prune());
-    this.scripts.on('changed',()=>this.mines?.prune());
-    this.scripts.on('changed',()=>this.games?.prune());
+    const {LazyGame}=require('./lazy-game');
+    this.builtinTicTacToe=false;
+    const gameViews=new Map();
+    const owners=kind=>this.scripts.scripts.filter(s=>s.enabled&&s.permissions.includes('ui')&&s.permissions.includes('send')&&new RegExp('(?:^|\\n)\\s*game\\.'+kind+'(?:\\s|$)').test(s.source));
+    const gameOptions=kind=>({client:id=>this.sessions.get(id),enabled:()=>kind==='tictactoe'&&this.builtinTicTacToe?[{id:'builtin-tictactoe',name:'Ta-Te-Ti'},...owners(kind)]:owners(kind),send:(id,nick,body)=>this.sessions.get(id).sendRaw('NOTICE '+nick+' :\x01'+body+'\x01'),protectedTarget:(id,nick)=>!!this.crypto.descriptor(id,nick),emit:data=>{gameViews.set(kind+'\0'+data.owner,{kind,data});this.emit(null,kind,data);}});
+    for(const [field,kind,name]of [['games','tictactoe','TicTacToe'],['mines','minesweeper','Minesweeper'],['uno','uno','Uno']]){
+      const options=gameOptions(kind);
+      this[field]=new LazyGame({enabled:()=>options.enabled().length>0,activate:kind==='tictactoe'?()=>{this.builtinTicTacToe=true;}:null,create:()=>new (require('../games/'+kind)[name])(options)});
+      this.scripts.on('changed',()=>{this[field].sync();const allowed=new Set(options.enabled().map(s=>s.id));for(const [key,saved]of gameViews)if(saved.kind===kind&&!allowed.has(saved.data.owner)){this.emit(null,kind,{...saved.data,enabled:false,focus:false});gameViews.delete(key);}});
+      this[field].sync();
+    }
     this.scriptConversations = new (require('./script-conversations').ScriptConversations)({emit:(...args)=>this.emit(...args),client:id=>this.sessions.get(id),enabled:id=>this.scripts.scripts.some(s=>s.id===id&&s.enabled),replay:(id,data)=>{if(this.getConfig().settings.historyEnabled)guardHistoryWrite(this,id,()=>{this.history.append(id,data);this.history.prune(this.getConfig().settings.historyDays);});this.writeTextLog(id,data);this.emit(id,"message",data);}});
     this.scripts.on("changed",()=>this.scriptConversations.clean());
     this.scripts.on("ready",()=>{this.emit(null,"script-commands",{commands:this.scriptCommands(),menus:this.scripts.menus()});for(const [network,session]of this.sessions.sessions)if(session.client?.ready)this.scripts.event("SIGNAL:NETWORK_READY",{network}).catch(e=>this.scripts.report("",e.message));});
@@ -530,7 +531,7 @@ class Runtime {
     try{return await Runtime.prototype.sendInput.call(this,payload);}finally{release?.();}
   }
   async sendInput({ id, target, text }) {
-    const game=/^\/tateti(?: +([^\s]+))? *$/i.exec(text);if(game)return this.games.open('builtin-tictactoe',id,game[1]||'');
+    const game=/^\/tateti(?: +([^\s]+))? *$/i.exec(text);if(game)return this.games.get().open('builtin-tictactoe',id,game[1]||'');
     if(String(target).startsWith('*addon-'))throw Error('Ventana local de solo lectura.');
     if(target==='*notify*'||target==='*notices*')throw new Error('Esta es una ventana local de solo lectura.');
     if(target==='*consultas*'&&!text.startsWith('/'))throw new Error('Usa un comando IRC, por ejemplo /whois nick o /time, en Comandos.');
@@ -649,9 +650,9 @@ class Runtime {
     return material;
   }
   async scriptAction(action, fields) {
-    if(action.type==='game.uno')return this.uno.open(fields.script,fields.network);
-    if(action.type==='game.minesweeper')return this.mines.open(fields.script,fields.network);
-    if(action.type==='game.tictactoe')return this.games.open('builtin-tictactoe',fields.network,action.args?.[0]||'');
+    if(action.type==='game.uno')return this.uno.get().open(fields.script,fields.network);
+    if(action.type==='game.minesweeper')return this.mines.get().open(fields.script,fields.network);
+    if(action.type==='game.tictactoe')return this.games.get().open('builtin-tictactoe',fields.network,action.args?.[0]||'');
     const id = fields.network,
       target = fields.buffer;
     if (["send.direct","conversation.open","conversation.close","tree.add","tree.remove"].includes(action.type)) return this.scriptConversations.action(action,fields);
@@ -760,28 +761,28 @@ class Runtime {
     switch (name) {
       case 'dictionary.export': {const file=await this.destination({defaultPath:'DreamsIRC-diccionario.json',filters:[{name:'Diccionario DreamsIRC',extensions:['json']}]});if(!file)return{cancelled:true};fs.writeFileSync(file,require('./dictionary-files').serializeDictionary(this.getConfig().settings.dictionary),{mode:0o600});return{ok:true};}
       case 'dictionary.import': {const file=await this.pick({filters:[{name:'Diccionario DreamsIRC',extensions:['json']}]});if(!file)return{cancelled:true};if(fs.statSync(file).size>8*1024*1024)throw Error('El archivo de diccionario supera 8 MB.');const rules=require('./dictionary-files').parseDictionary(fs.readFileSync(file,'utf8')),config=structuredClone(this.getConfig());config.settings.dictionary=require('../writing').mergeDictionary(config.settings.dictionary,rules);this.saveConfig(config);return{ok:true,dictionary:config.settings.dictionary,imported:rules.length};}
-      case 'game.uno.solo':return this.uno.solo(data.owner,data.bots);
-      case 'game.uno.create':return this.uno.create(data.owner,id);
-      case 'game.uno.invite':return this.uno.invite(data.owner,data.game,data.nick);
-      case 'game.uno.accept':return this.uno.accept(data.owner,data.game);
-      case 'game.uno.start':return this.uno.start(data.owner,data.game);
-      case 'game.uno.act':return this.uno.act(data.owner,data.game,data.action,data);
-      case 'game.uno.next':return this.uno.nextRound(data.owner,data.game);
-      case 'game.uno.end':return this.uno.end(data.owner,data.game);
-      case 'game.minesweeper.solo':return this.mines.solo(data.owner,data.level);
-      case 'game.minesweeper.invite':return this.mines.invite(data.owner,id,data.nick,data.level);
-      case 'game.minesweeper.accept':return this.mines.accept(data.owner,data.game);
-      case 'game.minesweeper.move':return this.mines.move(data.owner,data.game,data.action,data.cell);
-      case 'game.minesweeper.end':return this.mines.end(data.owner,data.game);
-      case 'game.minesweeper.rematch':return this.mines.rematch(data.owner,data.game);
-      case 'game.tictactoe.open':return this.games.open('builtin-tictactoe',id);
-      case 'game.tictactoe.solo':return this.games.solo(data.owner,id,data.level);
-      case 'game.tictactoe.invite':return this.games.invite(data.owner,id,data.nick);
-      case 'game.tictactoe.accept':return this.games.accept(data.owner,data.game);
-      case 'game.tictactoe.move':return this.games.move(data.owner,data.game,data.cell);
-      case 'game.tictactoe.end':return this.games.end(data.owner,data.game);
-      case 'game.tictactoe.rematch':return this.games.rematch(data.owner,data.game);
-      case 'game.tictactoe.list':return this.games.list(data.owner);
+      case 'game.uno.solo':return this.uno.get().solo(data.owner,data.bots);
+      case 'game.uno.create':return this.uno.get().create(data.owner,id);
+      case 'game.uno.invite':return this.uno.get().invite(data.owner,data.game,data.nick);
+      case 'game.uno.accept':return this.uno.get().accept(data.owner,data.game);
+      case 'game.uno.start':return this.uno.get().start(data.owner,data.game);
+      case 'game.uno.act':return this.uno.get().act(data.owner,data.game,data.action,data);
+      case 'game.uno.next':return this.uno.get().nextRound(data.owner,data.game);
+      case 'game.uno.end':return this.uno.get().end(data.owner,data.game);
+      case 'game.minesweeper.solo':return this.mines.get().solo(data.owner,data.level);
+      case 'game.minesweeper.invite':return this.mines.get().invite(data.owner,id,data.nick,data.level);
+      case 'game.minesweeper.accept':return this.mines.get().accept(data.owner,data.game);
+      case 'game.minesweeper.move':return this.mines.get().move(data.owner,data.game,data.action,data.cell);
+      case 'game.minesweeper.end':return this.mines.get().end(data.owner,data.game);
+      case 'game.minesweeper.rematch':return this.mines.get().rematch(data.owner,data.game);
+      case 'game.tictactoe.open':return this.games.get().open('builtin-tictactoe',id);
+      case 'game.tictactoe.solo':return this.games.get().solo(data.owner,id,data.level);
+      case 'game.tictactoe.invite':return this.games.get().invite(data.owner,id,data.nick);
+      case 'game.tictactoe.accept':return this.games.get().accept(data.owner,data.game);
+      case 'game.tictactoe.move':return this.games.get().move(data.owner,data.game,data.cell);
+      case 'game.tictactoe.end':return this.games.get().end(data.owner,data.game);
+      case 'game.tictactoe.rematch':return this.games.get().rematch(data.owner,data.game);
+      case 'game.tictactoe.list':return this.games.get().list(data.owner);
 
       case "theme.import": {const file=await this.pick({filters:[{name:'Tema DreamsIRC',extensions:['json']}]});if(!file)return {cancelled:true};if(fs.statSync(file).size>262144)throw Error('El tema supera 256 KB.');return {theme:require('../theme-files').parseTheme(fs.readFileSync(file,'utf8'))};}
       case "theme.export": {const text=require('../theme-files').serializeTheme(data.name||'Mi tema',data.settings||this.getConfig().settings);const file=await this.destination({defaultPath:'DreamsIRC-tema.json',filters:[{name:'Tema DreamsIRC',extensions:['json']}]});if(file)fs.writeFileSync(file,text,'utf8');return {ok:!!file};}

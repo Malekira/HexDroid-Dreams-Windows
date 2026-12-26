@@ -47,7 +47,7 @@ test('addon command becomes a UI/send protected action and Runtime consumes game
  const fs=require('node:fs'),{HexVM}=require('../src/scripts/interpreter'),{Runtime}=require('../src/services/runtime'),vm=new HexVM();vm.install([{id:'addon',permissions:['ui','send'],source:fs.readFileSync('extras/TaTeTi_HexDreams_v1.hex','utf8')}]);
  const actions=vm.alias('tateti',{network:'net'},['Bob']).actions;assert.equal(actions[0].type,'game.tictactoe');assert.equal(actions[0].args[0],'Bob');
  let received=false;await Runtime.prototype.receive.call({closed:false,games:{receive:()=>{received=true;return true;}}},'net','ctcp',{command:'HDTTT'});assert.equal(received,true);
- let opened;Runtime.prototype.scriptAction.call({games:{open:(...args)=>{opened=args;}}},actions[0],{script:'addon',network:'net'});assert.deepEqual(opened,['builtin-tictactoe','net','Bob']);
+ let opened;Runtime.prototype.scriptAction.call({games:{get:()=>({open:(...args)=>{opened=args;}})}},actions[0],{script:'addon',network:'net'});assert.deepEqual(opened,['builtin-tictactoe','net','Bob']);
 });
 test('disabling a finished game updates the window, and shutdown notifies the active opponent',()=>{
  const p=pair(),id=p.start();p.a.end('addon',id);p.drain();p.disable();p.a.prune();assert.equal(p.events.at(-1)[1].enabled,false);

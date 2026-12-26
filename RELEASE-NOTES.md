@@ -1,5 +1,7 @@
 # DreamsIRC Windows 3.9.4
 
+- Juegos bajo demanda: motores e interfaces se cargan al activarlos; los desactivados no crean temporizadores ni procesan eventos IRC. Desactivar un addon detiene su motor y su reloj. Ta-Te-Ti integrado se activa al abrirlo y las invitaciones requieren tener el juego activo.
+
 - Fluidez con salas grandes y addons: INPUT y el eco propio tienen prioridad sobre eventos pendientes; se cede tiempo entre trabajos sin ejecutar simultáneamente el mismo motor ni cruzar cambios de configuración. Los hooks NUMERIC y RAW necesarios siguen disponibles.
 - Eventos IPC por lotes, con distribución local en la interfaz. Mensajes, avisos y listas se refrescan sin reconstruir en cada llegada la cabecera, el perfil y el cuadro de escritura. Se reutilizan las filas visibles y se omiten listas idénticas después de cambios transitorios.
 - La vista dibuja mensajes y eventos recientes con un botón para ver anteriores; los datos de la conversación y el historial siguen disponibles. Deduplicación por índices, sin recorrer todo el historial por mensaje.

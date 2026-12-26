@@ -17,7 +17,7 @@ async function connect(page,{nick,port,channels,name='IRC local'}){
  const invalid=await page.locator('#network-form').evaluate(form=>[...form.elements].filter(e=>e.validity&&!e.validity.valid).map(e=>({id:e.id,message:e.validationMessage})));
  expect(invalid).toEqual([]);
  await page.locator('#network-form').evaluate(form=>form.requestSubmit(form.querySelector('button[value="connect"]')));
- try{await expect(page.locator('#network-dialog')).not.toBeVisible();await expect(page.locator('#message-input')).toBeEnabled({timeout:15000});}
+ try{await expect(page.locator('#network-dialog')).not.toBeVisible();await expect(page.locator('#message-input')).toBeEnabled({timeout:15000});if(channels)await expect.poll(()=>page.evaluate(channels=>channels.split(/[ ,]+/).filter(Boolean).every(room=>network(active.id).conversations.get(fold(room))?.joined),channels),{timeout:15000}).toBe(true);}
  catch(error){console.error('Local IRC fixture',await page.evaluate(()=>({active,profiles:config.profiles.map(p=>({id:p.id,host:p.host,port:p.port,tls:p.tls,nick:p.nick,channels:p.channels})),states:[...networks].map(([id,n])=>({id,state:n.state,rooms:[...n.conversations.values()].map(c=>({name:c.name,joined:c.joined}))})),error:document.getElementById('network-error').textContent,status:document.body.innerText.slice(-2000)})));throw error;}
 }
 module.exports={prepare,connect};
