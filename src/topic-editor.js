@@ -74,7 +74,7 @@ window.createDreamsTopicEditor = () => {
   walk(root);
   return out;
  }
- Object.defineProperty(node, 'value', { get: () => sourceSnapshots.has(node.innerHTML)?sourceSnapshots.get(node.innerHTML):serialize(node), set: text => { const original=clean(text);DreamsFormatting.render(node,original);rememberSource(original);range=null; } });
+ Object.defineProperty(node, 'value', { get: () => sourceSnapshots.has(node.innerHTML)?sourceSnapshots.get(node.innerHTML):serialize(node), set: text => { const original=clean(text);if(node.value===original)return;DreamsFormatting.render(node,original);rememberSource(original);range=null; } });
  node.select = () => { node.focus(); const r = document.createRange(); r.selectNodeContents(node); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(r); range = r.cloneRange(); };
  document.addEventListener('selectionchange', () => { const s = getSelection(); if (s.rangeCount && node.contains(s.anchorNode) && node.contains(s.focusNode)) range = s.getRangeAt(0).cloneRange(); });
  node.format = (command, value) => { node.focus(); if (range && node.contains(range.commonAncestorContainer)) { const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); } document.execCommand(command, false, value); node.dispatchEvent(new Event('input', { bubbles: true })); };
