@@ -36,6 +36,7 @@ class ScriptManager extends EventEmitter {
     this.pending = new Map();
     this.timers = new Map();
     this.serial = Promise.resolve();
+    this.scheduler=new (require("../services/fair-serial").FairSerial)();
     this.count = 0;
     this.inFlight = 0;
     this.rate = new Map();
@@ -248,6 +249,7 @@ class ScriptManager extends EventEmitter {
       this.report("", error.message);
       this.stopWorker();
     });
+    const catalog=new HexVM();catalog.install(scripts);this.handlerNames=new Set(catalog.handlers.map(h=>h.name));
     const result = await this.request({ type: "install", scripts });
     this.aliasNames = result.aliases;
     await this.event("LOAD", {});
@@ -280,7 +282,8 @@ class ScriptManager extends EventEmitter {
     });
   }
   async run(message) {
-    if (this.inFlight >= 100) {
+    const priority=message.type==='alias'||message.name==='INPUT'||message.fields?.own;
+    if (this.inFlight >= 100 && !priority) {
       this.report(
         "",
         "Se omitió un evento de script para mantener IRC operativo.",
@@ -308,15 +311,12 @@ class ScriptManager extends EventEmitter {
         this.inFlight--;
       }
     };
-    const result = this.serial.catch(() => {}).then(execute);
-    this.serial = result.then(
-      () => {},
-      () => {},
-    );
+    const result=this.scheduler.add(execute,priority);
+    this.serial=this.scheduler.idle();
     return result;
   }
   event(name, fields, args = []) {
-    if (!this.worker)
+    if (!this.worker || this.handlerNames&&!this.handlerNames.has(name.toUpperCase()))
       return Promise.resolve({
         text: fields.text || "",
         halted: false,

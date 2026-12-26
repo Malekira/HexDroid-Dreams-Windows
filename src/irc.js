@@ -96,10 +96,10 @@ class IrcClient extends EventEmitter {
   join(channel) { token(channel, 'Sala'); if (!/^[#&+!]/.test(channel)) throw new Error('La sala debe empezar por #.'); this.sendRaw(`JOIN ${channel}`); }
   userList(channel) {
     const group=this.members.get(fold(channel)),key=fold(channel);
-    if(!this.pendingUserLists){this.pendingUserLists=new Map();this.on('status',event=>{if(event.state==='disconnected'){for(const timer of this.pendingUserLists.values())clearTimeout(timer);this.pendingUserLists.clear();}});}
-    const emit=()=>{this.pendingUserLists.delete(key);const live=this.members.get(key);this.emit('users',{target:channel,users:live?[...live.values()].sort((a,b)=>a.localeCompare(b)):[],prefixes:this.prefixes,prefixModes:this.prefixModes});};
-    if((group?.size||0)>150){if(!this.pendingUserLists.has(key)){const timer=setTimeout(emit,25);timer.unref();this.pendingUserLists.set(key,timer);}return;}
-    clearTimeout(this.pendingUserLists.get(key));this.pendingUserLists.delete(key);
+    if(!this.pendingUserLists){this.pendingUserLists=new Map();this.on('status',event=>{if(event.state==='disconnected'){for(const timer of this.pendingUserLists.values())clearTimeout(timer);this.pendingUserLists.clear();this.lastUserLists?.clear();}});}
+    const emit=()=>{this.pendingUserLists.delete(key);const live=this.members.get(key),users=live?[...live.values()].sort((a,b)=>a.localeCompare(b)):[];this.lastUserLists||=new Map();const old=this.lastUserLists.get(key);if(old&&old.prefixes===this.prefixes&&old.prefixModes===this.prefixModes&&old.users.length===users.length&&old.users.every((u,i)=>u===users[i]))return;this.lastUserLists.set(key,{users,prefixes:this.prefixes,prefixModes:this.prefixModes});this.emit('users',{target:channel,users,prefixes:this.prefixes,prefixModes:this.prefixModes});};
+    if((group?.size||0)>80){if(!this.pendingUserLists.has(key)){const timer=setTimeout(emit,25);timer.unref();this.pendingUserLists.set(key,timer);}return;}
+    this.lastUserLists?.delete(key);clearTimeout(this.pendingUserLists.get(key));this.pendingUserLists.delete(key);
     this.emit('users',{target:channel,users:group?[...group.values()].sort((a,b)=>a.localeCompare(b)):[],prefixes:this.prefixes,prefixModes:this.prefixModes});
   }
   handle(m) {

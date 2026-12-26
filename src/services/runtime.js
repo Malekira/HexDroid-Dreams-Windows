@@ -33,6 +33,7 @@ class Runtime {
     this.queues = new Map();
     this.sts = {};
     this.mediaCache = new Map();
+    this.avatarStore=new (require("./avatar-store").AvatarStore)(directory);
     this.avatarCache=new Map();this.pendingCertificates=new Map();this.trustedCertificates={};
     try{this.trustedCertificates=JSON.parse(fs.readFileSync(path.join(directory,'server-certificates.json'),'utf8'));}catch{}
     this.launchers = new Map();
@@ -98,7 +99,7 @@ class Runtime {
       error:text=>this.emit(null,'problem',{text:'Addon mIRC: '+text}),
       connections:()=>[...this.sessions.sessions].filter(([,s])=>s.client?.ready).map(([network])=>({network,buffer:'*'})),
       ui:data=>this.emit(null,'mirc-dialogs',data),
-      snapshot:fields=>require('../scripts/mirc/host').snapshot(this.sessions.get(fields.network),fields),
+      snapshot:(fields,options)=>require('../scripts/mirc/host').snapshot(this.sessions.get(fields.network),fields,options),
       host:(actions,fields,valid)=>this.mircHost.deliver(actions,fields,valid),
       changed:()=>this.emit(null,'script-commands',{commands:this.scriptCommands(),menus:this.scripts.menus()}),
     });
@@ -252,9 +253,9 @@ class Runtime {
   writeTextLog(id,message){
     if(this.getConfig().settings.textLogsEnabled===false||!this.textLogs)return;
     const profile=this.getConfig().profiles.find(p=>p.id===id);if(!profile)return;
-    try{this.textLogs.configure(this.getConfig().settings);this.textLogs.append(profile,message);}catch(error){if(!this.textLogErrorAt||Date.now()-this.textLogErrorAt>30000){this.textLogErrorAt=Date.now();this.emit(id,'problem',{text:'No se pudo guardar el historial HTML: '+error.message});}}
+    try{this.textLogs.configure({...this.getConfig().settings,deferWrites:true});this.textLogs.append(profile,message);}catch(error){if(!this.textLogErrorAt||Date.now()-this.textLogErrorAt>30000){this.textLogErrorAt=Date.now();this.emit(id,'problem',{text:'No se pudo guardar el historial HTML: '+error.message});}}
   }
-  enqueue(id,type,data){if(this.closed)return;if(type==='delivery'){this.emit(id,type,data);return;}const previous=this.queues.get(id)||Promise.resolve(),next=previous.then(()=>this.receive(id,type,data)).catch(e=>this.emit(id,'problem',{text:e.message}));this.queues.set(id,next);}
+  enqueue(id,type,data){if(this.closed)return;if(type==='delivery'){this.emit(id,type,data);return;}this.eventSchedulers||=new Map();let queue=this.eventSchedulers.get(id);if(!queue){queue=new (require('./fair-serial').FairSerial)();this.eventSchedulers.set(id,queue);}const client=this.sessions?.get?.(id);if(queue.tasks.length>4096&&client?.socket){client.runtimeReadHeld=true;client.socket.pause();}queue.add(()=>this.receive(id,type,data),type==='message'&&data.own).catch(e=>this.emit(id,'problem',{text:e.message})).finally(()=>{if(client?.runtimeReadHeld&&queue.tasks.length<1024){client.runtimeReadHeld=false;client.socket?.resume?.();}});this.queues.set(id,queue.idle());}
   async receive(id, type, data) {
     if(this.closed)return;
     this.photoAccounts?.observe(id,type,data);
@@ -273,16 +274,16 @@ class Runtime {
     if(type==='channel'&&data.action==='quit'){this.games?.disconnect(id,data.nick);this.mines?.disconnect(id,data.nick);this.uno?.disconnect(id,data.nick);}
     if(type==='script-raw'){
       if(data.command==='401'){this.games?.disconnect(id,data.params[1],'unavailable');this.mines?.disconnect(id,data.params[1],'unavailable');this.uno?.disconnect(id,data.params[1]);}
-      if(!this.sessions.get(id)?.startupPending)this.mirc?.event('RAW',{network:id,buffer:'*',code:data.command,nick:data.nick,text:data.params.join(' ')},data.params).catch(e=>this.emit(id,'problem',{text:'RAW mIRC: '+e.message}));return;
+      if(!this.sessions.get(id)?.startupPending)await this.mirc?.event('RAW',{network:id,buffer:'*',code:data.command,nick:data.nick,text:data.params.join(' ')},data.params).catch(e=>this.emit(id,'problem',{text:'RAW mIRC: '+e.message}));return;
     }
     if(type==='startup-ready'){this.mirc?.event('CONNECT',{network:id,buffer:'*'}).catch(e=>this.emit(id,'problem',{text:e.message}));return;}
     if(type==='status'&&data.state==='disconnected'){this.mirc?.disconnect(id);this.mirc?.event('DISCONNECT',{network:id,buffer:'*'}).catch(e=>this.emit(id,'problem',{text:e.message}));}
     if(type==='channel'&&data.action==='join'&&this.mirc&&!this.sessions.get(id)?.startupPending){
-      this.mirc.event('JOIN',{network:id,buffer:data.target,chan:data.target,nick:data.nick,ident:data.ident||'',host:data.host||''},[data.target]).catch(error=>this.emit(id,'problem',{text:'Addon mIRC: '+error.message}));
+      await this.mirc.event('JOIN',{network:id,buffer:data.target,chan:data.target,nick:data.nick,ident:data.ident||'',host:data.host||''},[data.target]).catch(error=>this.emit(id,'problem',{text:'Addon mIRC: '+error.message}));
     }
     if(this.mirc&&!this.sessions.get(id)?.startupPending){
       const name=type==='nick'?'NICK':type==='channel'&&data.action==='part'?data.action.toUpperCase():null;
-      if(name)this.mirc.event(name,{network:id,buffer:data.target||'*',chan:data.target||'',nick:data.old||data.nick||'',newnick:data.nick||'',host:data.host||'',ident:data.ident||'',text:data.reason||''},name==='PART'?String(data.reason||'').split(/\s+/):[data.nick||'']).catch(e=>this.emit(id,'problem',{text:'Addon mIRC: '+e.message}));
+      if(name)await this.mirc.event(name,{network:id,buffer:data.target||'*',chan:data.target||'',nick:data.old||data.nick||'',newnick:data.nick||'',host:data.host||'',ident:data.ident||'',text:data.reason||''},name==='PART'?String(data.reason||'').split(/\s+/):[data.nick||'']).catch(e=>this.emit(id,'problem',{text:'Addon mIRC: '+e.message}));
     }
     if(type==='identity-observation'){
       try{const previous=this.nickHistory?.observe(id,data)||[];if(previous.length){
@@ -788,7 +789,7 @@ class Runtime {
       case 'logs.text.list':this.textLogs.configure(this.getConfig().settings);this.textLogs.prune();return this.textLogs.describe(this.getConfig().profiles,this.getConfig().settings);
       case 'logs.text.read':return this.textLogs.read(data.id,data.offset);
       case 'logs.text.search':return this.textLogs.search(data.text,data.id,Array.isArray(data.ids)?data.ids:undefined);
-      case 'logs.text.folder':{const directory=await this.pick({properties:['openDirectory','createDirectory']});if(!directory)return{cancelled:true};this.textLogs.directory=directory;fs.writeFileSync(path.join(this.directory,'text-log-folder.json'),JSON.stringify({directory}));return{directory};}
+      case 'logs.text.folder':{this.textLogs.flush();const directory=await this.pick({properties:['openDirectory','createDirectory']});if(!directory)return{cancelled:true};this.textLogs.directory=directory;fs.writeFileSync(path.join(this.directory,'text-log-folder.json'),JSON.stringify({directory}));return{directory};}
       case 'logs.text.status':return{directory:this.textLogs.directory,enabled:this.getConfig().settings.textLogsEnabled!==false};
       case 'logs.text.open':{const error=await this.electron.shell.openPath(this.textLogs.open());if(error)throw new Error(error);return{ok:true};}
       case 'watch.notifications.list':return this.watchNotificationLog||[];
@@ -810,6 +811,7 @@ class Runtime {
         return {ok:true};
       }
       case 'presence.privates':if(client?.ready)client.presence.watchPrivates(data.nicks);return{ok:true};
+      case 'performance.startup':{const row=client?.startupTiming;if(!row)return{};const {started,...timings}=row;return timings;}
       case 'presence.status':return client?.ready?client.presence.snapshot():require("./notify-policy").names(this.getConfig(),this.getConfig().profiles.find(p=>p.id===id)||{}).map(nick=>({nick,online:null}));
 
       case 'tls.accept':{
@@ -848,6 +850,7 @@ class Runtime {
         if(!data.url&&this.resolvePhoto(id,data.nick,{automatic:true}).blocked&&!(await this.confirm('¿Cargar la foto de '+endpoint.hostname+'?','El servidor web recibirá tu dirección IP.')))return{cancelled:true};
         const r=await this.web.request(endpoint.toString(),{domains:[endpoint.hostname],maxBytes:5242880});const currentPhoto=this.resolvePhoto(id,data.nick,{explicit:data.url});if(!currentPhoto.url||currentPhoto.client!==resolved.client||currentPhoto.version!==resolved.version)throw Error('La foto ya no está disponible.');if(r.status!==200)throw new Error('Foto no encontrada (HTTP '+r.status+').');const mime=imageMime(r.body);if(!mime)throw new Error('La dirección no devolvió una imagen.');
         const picture=this.electron.nativeImage.createFromBuffer(r.body);if(picture.isEmpty()||picture.getSize().width*picture.getSize().height>32000000)throw new Error('Imagen no válida o demasiado grande.');
+        if(!data.url&&this.avatarStore){const automatic=this.resolvePhoto(id,data.nick,{automatic:true}),profile=this.getConfig().profiles?.find(p=>p.id===id),state=automatic.client?.userStates?.get(require('../irc').fold(data.nick));if(automatic.url&&profile&&state?.account){const key=this.avatarStore.key(require('./ignored-users').networkKey(profile),state.account,automatic.url);if(r.body.length<=2097152)this.avatarStore.put(key,{image:'data:'+mime+';base64,'+r.body.toString('base64'),etag:r.headers?.etag,modified:r.headers?.['last-modified']});else this.avatarStore.delete(key);}}
         const cacheId=require('node:crypto').randomUUID();if(this.mediaCache.size>=10)this.mediaCache.delete(this.mediaCache.keys().next().value);this.mediaCache.set(cacheId,{bytes:r.body,mime});return{cacheId,image:'data:'+mime+';base64,'+r.body.toString('base64')};}
 
       case "bouncer.list":
@@ -1295,6 +1298,7 @@ class Runtime {
           const secrets=data.includeSecrets?{vault:this.vault.exportValues(),encryption:this.crypto.targets,scripts:this.scripts.scripts}:null;
           const ids=new Set(selected.config.profiles.map(p=>p.id));
           const history=data.includeHistory?(function*(store){for(const row of store.exportRows())if(ids.has(row.network))yield row;})(this.history):null;
+          this.textLogs.flush();
           const result=await require('./backup-stream').exportFile(file,{config:selected.config,secrets,password:data.password,sections:selected.sections,history,logs:data.includeHistory?this.textLogs:null,progress});
           progress({phase:'Respaldo exportado y verificado',percent:100});return{ok:true,...result,file};
         }finally{this.backupBusy=false;}
@@ -1349,7 +1353,7 @@ class Runtime {
           return { cancelled: true };
         this.restoringBackup=true;progress({phase:'Restaurando configuración',percent:5});
         this.sessions.close();
-        await Promise.allSettled([...this.queues.values()]);
+        await Promise.allSettled([...this.queues.values()]);this.textLogs.flush();this.nickHistory.flush();
         const previousConfig=structuredClone(this.getConfig());
         const rollbackSecrets=backup.secrets?{files:[this.vault.file,this.crypto.file,this.scripts.file].map(file=>({file,bytes:fs.existsSync(file)?fs.readFileSync(file):null})),targets:structuredClone(this.crypto.targets),scripts:structuredClone(this.scripts.scripts)}:null;
         this.history.open();this.history.db.exec('BEGIN IMMEDIATE');const installed=[];
@@ -1475,21 +1479,29 @@ class Runtime {
         });
       }
       case 'avatars.sync':{
-        this.avatarCache.clear();const s=this.getConfig().settings;
+        this.avatarCache.clear();this.avatarStore?.clear();const s=this.getConfig().settings;
         for(const session of this.sessions.sessions.values()){const c=session.client;if(!c)continue;c.avatarDiscovery=s.mediaEnabled!==false&&s.autoAvatars===true&&(s.showAvatars!==false||s.showMessageAvatars!==false);if(!c.ready||!c.avatarDiscovery)continue;c.avatarSubscribed=false;c.syncAvatars();for(const channel of c.joined.values())c.refreshWho(channel);}return{ok:true};}
       case 'input.activity':client?.background?.activity();return{ok:true};
+      case 'avatar.thumbnail':{
+        const resolved=this.resolvePhoto(id,data.nick,{automatic:true}),state=resolved.client?.userStates?.get(require('../irc').fold(data.nick)),profile=this.getConfig().profiles.find(p=>p.id===id);
+        if(!resolved.url||!profile||!state?.account||data.version!==resolved.version)return{stale:true};
+        const key=this.avatarStore.key(require('./ignored-users').networkKey(profile),state.account,resolved.url);this.avatarStore.thumbnail(key,data.image);return{ok:true};}
       case 'avatar.load':{
         require('../irc').token(data.nick,'Apodo');
         const settings=this.getConfig().settings;if(settings.mediaEnabled===false||(settings.showAvatars===false&&settings.showMessageAvatars===false)||!settings.autoAvatars)return{disabled:true};
         if(client?.ready===false)return{deferred:true,retryAfter:750};
         const now=Date.now(),resolved=this.resolvePhoto(id,data.nick,{automatic:true,now});if(!resolved.url)return{empty:true,blocked:resolved.blocked};
+        if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
+        const state=client?.userStates?.get(require('../irc').fold(data.nick)),profile=this.getConfig().profiles?.find(p=>p.id===id),storeKey=this.avatarStore&&profile&&state?.account?this.avatarStore.key(require('./ignored-users').networkKey(profile),state.account,resolved.url):null,cached=storeKey?this.avatarStore.get(storeKey,now):null;
+        if(cached?.fresh)return cached.negative?{empty:true}:{image:cached.image,decodeInWorker:!cached.thumbnail};
+        if(this.avatarStore&&!profile)return{empty:true};
         const key=id+'|'+resolved.version+'|'+resolved.url,saved=this.avatarCache.get(key);if(saved&&now-saved.time<60000)return{image:saved.image,decodeInWorker:true};
         if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
-        const response=await this.web.request(resolved.url,{domains:[new URL(resolved.url).hostname],maxBytes:2097152});if(response.status!==200)throw new Error('Foto no encontrada (HTTP '+response.status+').');if(!imageMime(response.body))throw new Error('La URL de foto no devolvió una imagen compatible.');
+        const response=await this.web.request(resolved.url,{domains:[new URL(resolved.url).hostname],maxBytes:2097152,headers:{...(cached?.etag?{'If-None-Match':cached.etag}:{}),...(cached?.modified?{'If-Modified-Since':cached.modified}:{})}});if(response.status===304&&cached?.image){this.avatarStore.put(storeKey,{...cached,ttl:900000},now);return{image:cached.image,decodeInWorker:!cached.thumbnail};}if(response.status===404&&storeKey){this.avatarStore.put(storeKey,{negative:true,ttl:900000},now);return{empty:true};}if(response.status!==200)throw new Error('Foto no encontrada (HTTP '+response.status+').');if(!imageMime(response.body))throw new Error('La URL de foto no devolvió una imagen compatible.');
         await new Promise(resolve=>setImmediate(resolve));
         if(client?.background?.enabled&&!client.background.canLoadMedia())return{deferred:true,retryAfter:client.background.waitTime()};
         const current=this.resolvePhoto(id,data.nick,{automatic:true,now});if(current.client!==resolved.client||current.version!==resolved.version||current.url!==resolved.url)return{stale:true};
-        const image='data:'+imageMime(response.body)+';base64,'+response.body.toString('base64');if(this.avatarCache.size>=64)this.avatarCache.delete(this.avatarCache.keys().next().value);this.avatarCache.set(key,{image,time:now});return{image,decodeInWorker:true};}
+        const image='data:'+imageMime(response.body)+';base64,'+response.body.toString('base64');if(storeKey)this.avatarStore.put(storeKey,{image,etag:response.headers?.etag,modified:response.headers?.['last-modified']},now);if(this.avatarCache.size>=64)this.avatarCache.delete(this.avatarCache.keys().next().value);this.avatarCache.set(key,{image,time:now});return{image,decodeInWorker:true};}
       case "avatar.preview":return this.action('photo.load',{network:id,nick:data.nick});
       case "media.preview": {
         const u = new URL(data.url);
@@ -1569,6 +1581,8 @@ class Runtime {
     this.scripts.close();
     this.mirc?.close();
     this.dcc.close();
+    this.avatarStore?.close();
+    this.textLogs?.close();
     this.history.close();
   }
 }

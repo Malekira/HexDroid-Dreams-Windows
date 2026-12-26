@@ -465,13 +465,29 @@
     input.addEventListener("input", update);
     update();
   };
-  const sizes = new WeakMap();
+  const sizes = new WeakMap(),composerCSS=new WeakMap();
+  const composerObserver=typeof ResizeObserver==='undefined'?null:new ResizeObserver(entries=>{
+    for(const {target,contentRect}of entries){
+      if(!target.isConnected){composerObserver.unobserve(target);composerCSS.delete(target);sizes.delete(target);continue;}
+      const cached=composerCSS.get(target);if(!cached)continue;
+      const width=Math.round(contentRect.width+(parseFloat(cached.css.paddingLeft)||0)+(parseFloat(cached.css.paddingRight)||0));
+      if(width!==cached.width){cached.width=width;sizes.delete(target);if(width)requestAnimationFrame(()=>window.sizeDreamsComposer(target));}
+    }
+  });
   window.sizeDreamsComposer = (input) => {
-    if (!input.isConnected || !input.clientWidth) return;
-    const css = getComputedStyle(input),
+    if (!input.isConnected) return;
+    let savedCSS=composerCSS.get(input);
+    if(!savedCSS||savedCSS.revision!==window.dreamsSettingsRevision||savedCSS.viewport!==innerWidth){
+      const computed=getComputedStyle(input),css={};
+      for(const key of ['fontSize','fontFamily','lineHeight','paddingTop','paddingBottom','paddingLeft','paddingRight','borderTopWidth','borderBottomWidth'])css[key]=computed[key];
+      const first=!savedCSS;savedCSS={revision:window.dreamsSettingsRevision,viewport:innerWidth,css,width:input.clientWidth};composerCSS.set(input,savedCSS);if(first)composerObserver?.observe(input);
+    }
+    if(!composerObserver)savedCSS.width=input.clientWidth;
+    if(!savedCSS.width)return;
+    const css=savedCSS.css,
       key = [
         input.value,
-        input.clientWidth,
+        savedCSS.width,input.style.fontWeight,input.style.fontStyle,
         css.fontSize,
         css.fontFamily,
         css.lineHeight,

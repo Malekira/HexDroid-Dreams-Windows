@@ -94,7 +94,7 @@ function legacyPhoto(realName) {
 function providerAvatar(host,account,now,networkName,serverName){
   host=String(host||" ").toLowerCase();
   const network=require("../formatting").plain(String(networkName||" ")).toLowerCase().replace(/[^a-z0-9]/g,"");
-  if([host,String(serverName||"").toLowerCase()].some(value=>/(^|\.)viciochat\.org$/.test(value))||network==="viciochat")return "https://www.viciochat.org/auth/assets/uploads/users/"+require("node:crypto").createHash("md5").update(account.trim().toLowerCase()).digest("hex")+"?v="+Math.floor(now/60000);
+  if([host,String(serverName||"").toLowerCase()].some(value=>/(^|\.)viciochat\.org$/.test(value))||network==="viciochat")return "https://www.viciochat.org/auth/assets/uploads/users/"+require("node:crypto").createHash("md5").update(account.trim().toLowerCase()).digest("hex");
   return null;
 }
 function resolveAvatar({
@@ -152,7 +152,7 @@ function resolveAvatar({
   if (
     OFFICIAL_HOSTS.has(u.hostname) &&
     !u.pathname.endsWith("/default.png") &&
-    (refresh || !u.searchParams.has("v"))
+    refresh
   )
     u.searchParams.set(
       "v",

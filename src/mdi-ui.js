@@ -335,7 +335,7 @@
     const messageNodes = [],
       eventNodes = [];
     let day = "";
-    for (const m of c.messages) {
+    for (const m of (window.getDreamsRecentMessages?.(c)||c.messages)) {
       if (
         (c.kind === "server" &&
           window.DreamsStatus &&
@@ -568,15 +568,15 @@
       users.firstElementChild.append(magnify);
       users.append(search);
       const usersList=el('div','user-list');users.append(usersList);
-      let source,query,names=[],view='',scrollFrame,prefixes;
+      let source,query,names=[],view='',scrollFrame,prefixes;const visibleButtons=new Map();
       const rank=user=>{const i=n.prefixes.indexOf(user[0]);return i<0?999:i;};
       const draw=()=>{
         const filter=fold(c.userQuery||'');if(source!==c.users||query!==filter||prefixes!==n.prefixes){source=c.users;query=filter;prefixes=n.prefixes;names=[...c.users].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b)).filter(raw=>fold(bareNick(raw,n)).includes(filter));view='';users.querySelector('.mdi-users-title').textContent=c.kind==='private'?'Contacto':'Contactos · '+c.users.length;}
-        const virtual=names.length>150,start=virtual?Math.max(0,Math.min(names.length-1,Math.floor(usersList.scrollTop/44))-10):0,end=virtual?Math.min(names.length,start+Math.ceil((usersList.clientHeight||600)/44)+20):names.length;
+        const virtual=names.length>80,start=virtual?Math.max(0,Math.min(names.length-1,Math.floor(usersList.scrollTop/44))-10):0,end=virtual?Math.min(names.length,start+Math.ceil((usersList.clientHeight||600)/44)+20):names.length;
         const signature=[start,end,n.avatarRevision].join('|');if(view===signature)return;view=signature;usersList.classList.toggle('virtual-users',virtual);const nodes=[];
         const spacer=count=>{if(!count)return;const item=el('div','user-list-spacer');item.style.height=count*44+'px';nodes.push(item);};if(virtual)spacer(start);
-        for(const raw of names.slice(start,end)){const name=bareNick(raw,n),button=el('button','mdi-user'+(rank(raw)<999?' operator':''));button.setAttribute('aria-label','Perfil de '+name+' en '+c.name);button.dataset.nick=name;const picture=el('span','user-avatar'),photo=avatarFor(w.id,name),image=el('img');image.src=photo||'assets/user-silhouette.svg';image.alt=photo?name:'Sin foto';picture.append(image);button._photo=photo;button.append(picture,el('span','user-name',raw));nodes.push(button);}
-        if(virtual)spacer(names.length-end);usersList.replaceChildren(...nodes);
+        const live=new Set();for(const raw of names.slice(start,end)){live.add(raw);const name=bareNick(raw,n),cached=visibleButtons.get(raw);if(cached&&cached._photo===avatarFor(w.id,name)){nodes.push(cached);continue;}const button=el('button','mdi-user'+(rank(raw)<999?' operator':''));button.setAttribute('aria-label','Perfil de '+name+' en '+c.name);button.dataset.nick=name;const picture=el('span','user-avatar'),photo=avatarFor(w.id,name),image=el('img');image.src=photo||'assets/user-silhouette.svg';image.alt=photo?name:'Sin foto';picture.append(image);button._photo=photo;button.append(picture,el('span','user-name',raw));visibleButtons.set(raw,button);nodes.push(button);}
+        for(const raw of visibleButtons.keys())if(!live.has(raw))visibleButtons.delete(raw);if(virtual)spacer(names.length-end);window.syncDreamsMessageChildren(usersList,nodes);
       };
       w.renderRoster=draw;search.oninput=()=>{c.userQuery=search.value;usersList.scrollTop=0;draw();};usersList.addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=null;draw();});},{passive:true});draw();
       const resizer = el("div", "resizer mdi-users-resizer");
@@ -819,5 +819,6 @@
     for (const w of windows.values()) apply(w);
   }).observe(desktop);
   render();
+window.refreshDreamsMessageMirrors=()=>{sync();for(const w of windows.values()){const c=conversation(w.id,w.target);if(c&&!isActive(w)&&!w.minimized&&!w.covered)mirror(w,c);}};
 window.refreshDreamsMirrorRosters=(id,target)=>{for(const w of windows.values())if(w.id===id&&fold(w.target)===fold(target)&&!isActive(w)&&!w.minimized&&!w.covered)w.renderRoster?.();};
 })();

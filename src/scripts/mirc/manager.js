@@ -6,7 +6,7 @@ const {decode}=require('./importer');
 class MircManager {
  constructor(directory,{host=async()=>{},snapshot=()=>({}),session=()=>null,connections=()=>[],ui=()=>{},error=()=>{},available=()=>true,changed=()=>{}}={}){
   this.file=path.join(directory,'mirc-addons.json');this.host=host;this.snapshot=snapshot;this.session=session;this.changed=changed;this.connections=connections;this.ui=ui;this.queries=new Map();this.cids=new Map();this.error=error;this.available=available;this.timers=new Map();this.ignores=new Map();this.timerSequence=0;this.initialized=new Set();this.nextCid=0;
-  this.catalog=new Map();this.loadError=null;this.scripts=[];this.pending=new Map();this.count=0;this.serial=Promise.resolve();this.closed=false;this.epoch=0;this.activeCalls=0;this.worker=null;
+  this.catalog=new Map();this.loadError=null;this.scripts=[];this.pending=new Map();this.count=0;this.serial=Promise.resolve();this.scheduler=new (require("../../services/fair-serial").FairSerial)();this.closed=false;this.epoch=0;this.activeCalls=0;this.worker=null;
   try{if(fs.existsSync(this.file)){
    const data=JSON.parse(fs.readFileSync(this.file,'utf8'));if(!Array.isArray(data)||data.length>50)throw Error('Registro de addons mIRC no válido.');
    for(const s of data){if(typeof s.id!=='string'||typeof s.name!=='string'||typeof s.source!=='string'||typeof s.enabled!=='boolean')throw Error('Addon guardado no válido.');compile(s.source);this.scripts.push(s);}
@@ -25,8 +25,8 @@ class MircManager {
   this.clearTimers(id);this.clearIgnores(id);this.initialized.delete(id);this.ui({removeScript:id});await this.sync();return this.read(id);
  });}
  completions(){return this.list().filter(s=>s.enabled).flatMap(s=>s.aliases.filter(name=>!name.includes('.')).map(name=>({name,usage:'/'+name,description:'Alias mIRC · '+s.name,script:s.name,owner:s.id,scriptName:s.name})));}
- save(){if(this.loadError)throw Error(this.loadError);fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file+'.tmp',JSON.stringify(this.scripts,null,2),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);this.catalog.clear();this.changed();}
- transaction(fn){const task=this.serial.then(()=>{if(this.closed)throw Error('Motor mSL cerrado.');if(this.loadError)throw Error(this.loadError);return fn();});this.serial=task.catch(()=>{});return task;}
+ save(){this.rawNeedsState=undefined;if(this.loadError)throw Error(this.loadError);fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file+'.tmp',JSON.stringify(this.scripts,null,2),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);this.catalog.clear();this.changed();}
+ transaction(fn,priority=false,barrier=true){const task=this.scheduler.add(()=>{if(this.closed)throw Error('Motor mSL cerrado.');if(this.loadError)throw Error(this.loadError);return fn();},priority,barrier);this.serial=this.scheduler.idle();return task;}
  install(name,buffer,fields={}){return this.transaction(async()=>{
   if(typeof name!=='string'||!name||name.length>100||this.scripts.length>=50)throw Error('Nombre o límite de addons no válido.');
   const {source}=decode(buffer),aliases=[...compile(source).values()].filter(a=>!a.local).map(a=>a.name);
@@ -52,25 +52,26 @@ class MircManager {
  }
  alias(name,fields,args=[]){
   if(this.loadError||!this.completions().some(a=>a.name.toLowerCase()===name.toLowerCase()))return Promise.resolve({handled:false});
-  if(this.activeCalls>=8)return Promise.reject(Error('Hay demasiados comandos mSL pendientes.'));
+
   this.activeCalls++;const session=this.session(fields);
   return this.transaction(async()=>{const epoch=this.epoch;if(this.session(fields)!==session)throw Error('Se canceló el comando mSL porque cambió la sesión.');
   const command=this.completions().find(a=>a.name.toLowerCase()===name.toLowerCase());if(!command)return {handled:false};
   if(!Array.isArray(args)||args.length>1000||args.some(a=>typeof a!=='string')||JSON.stringify(args).length>16384)throw Error('Argumentos mSL demasiado grandes.');
-  const snapshot=this.context(fields);if(JSON.stringify(snapshot).length>2*1024*1024)throw Error('Estado IRC demasiado grande para el addon.');
+  const snapshot=this.context(fields);this.checkSnapshot(snapshot);
   await this.start();await this.initialize(command.owner,fields);const result=await this.request({type:'alias',script:command.owner,name,fields:snapshot,args});
   // The host validates the entire action batch before delivering anything.
   if(result.handled)await this.deliver(command.owner,result,fields,()=>!this.closed&&this.epoch===epoch&&this.session(fields)===session);return result;
- }).finally(()=>{this.activeCalls--;});}
+ },true,false).finally(()=>{this.activeCalls--;});}
  event(name,fields,args=[]){
   const owners=this.list().filter(s=>s.enabled&&(s.events.includes(name)||name==='CONNECT'&&s.events.includes('START')));
   if(!owners.length||this.loadError||this.closed)return Promise.resolve({handled:false});
-  if(this.activeCalls>=8)return Promise.reject(Error('Se omitió un evento mSL por exceso de trabajo pendiente.'));
+
   this.activeCalls++;const session=this.session(fields);
   return this.transaction(async()=>{
    if(this.session(fields)!==session)return {handled:false};
-   const epoch=this.epoch,snapshot=this.context(fields);
-   if(JSON.stringify(snapshot).length>2*1024*1024)throw Error('Estado IRC demasiado grande para el addon.');
+   const needsState=this.rawNeedsState??=this.scripts.some(s=>s.enabled&&/\$(?:(?:chan|nick|address|ial|comchan|scon|scid)\s*\(|(?:site|eval)\b)|\$\+|\$\(|\bignore\b/i.test(s.source));
+   const epoch=this.epoch,snapshot=this.context(fields,!needsState);
+   this.checkSnapshot(snapshot);
    await this.start();let handled=false,halted=false;
    for(const owner of owners){
     if(!this.scripts.some(s=>s.id===owner.id&&s.enabled)||epoch!==this.epoch)break;
@@ -78,7 +79,7 @@ class MircManager {
     if(result.handled){handled=true;halted ||= !!result.halted;await this.deliver(owner.id,result,fields,()=>!this.closed&&epoch===this.epoch&&this.session(fields)===session);}
    }
    return {handled,halted};
-  }).finally(()=>{this.activeCalls--;});
+  },name==='INPUT',['CONNECT','DISCONNECT','LOAD','START'].includes(name)).finally(()=>{this.activeCalls--;});
  }
  async initialize(id,fields){
   if(this.initialized.has(id)||!this.available(fields))return;
@@ -109,7 +110,7 @@ class MircManager {
    await this.deliver(owner,result,record.fields,()=>!this.closed&&this.session(record.fields)===record.session);
    if(this.timers.get(key)!==record)return;
    if(record.remaining>0&&--record.remaining===0)this.timers.delete(key);else tick();
-  }).catch(error=>{this.timers.delete(key);this.error('Temporizador '+name+': '+error.message);});},record.delay);record.handle.unref?.();};tick();
+  },false,false).catch(error=>{this.timers.delete(key);this.error('Temporizador '+name+': '+error.message);});},record.delay);record.handle.unref?.();};tick();
  }
  readFiles(id){const file=this.dataFile(id).replace(/ini\.json$/,'files.json');if(!fs.existsSync(file))return {};if(fs.statSync(file).size>1048576)throw Error('Archivos del addon demasiado grandes.');return JSON.parse(fs.readFileSync(file,'utf8'));}
  menus(fields={}){return this.transaction(async()=>{
@@ -121,12 +122,21 @@ class MircManager {
   const result=await this.request({type:'menu',script:id,key,fields:this.context(fields)});await this.deliver(id,result,fields,()=>!this.closed);return {ok:true};
  });}
  cid(network){if(!this.cids.has(network))this.cids.set(network,++this.nextCid);return this.cids.get(network);}
- context(fields){
-  const all=this.connections().map(c=>this.oneContext(c));
-  const current=this.oneContext(fields);if(!all.some(c=>c.network===current.network))all.push(current);
+ checkSnapshot(snapshot){
+  const rows=[snapshot,...(snapshot.connections||[])];
+  let size;
+  if(rows.every(row=>Number.isFinite(row.__stateBytes)&&row.__stateBytes>=0)){
+   const meta=rows.map(({rooms,addresses,connections,__stateBytes,...fields})=>fields);
+   size=JSON.stringify(meta).length+rows.reduce((sum,row)=>sum+row.__stateBytes,0);
+  }else size=JSON.stringify(snapshot).length;
+  if(size>2*1024*1024)throw Error('Estado IRC demasiado grande para el addon.');
+ }
+ context(fields,minimal=false){
+  const all=this.connections().map(c=>this.oneContext(c,minimal));
+  const current=this.oneContext(fields,minimal);if(!all.some(c=>c.network===current.network))all.push(current);
   return {...current,connections:all};
  }
- oneContext(fields){return {...this.snapshot(fields),cid:this.cid(fields.network),queries:[...(this.queries.get(fields.network)||[])],now:Date.now()};}
+ oneContext(fields,minimal=false){return {...this.snapshot(fields,{minimal}),cid:this.cid(fields.network),queries:[...(this.queries.get(fields.network)||[])],now:Date.now()};}
  query(network,nick,open=true){if(!this.queries.has(network))this.queries.set(network,new Set());const names=this.queries.get(network),key=String(nick).toLowerCase();if(open)names.add(key);else names.delete(key);}
  dataFile(id){if(!/^[a-z\d-]{1,80}$/i.test(id))throw Error('Identificador de addon no válido.');return path.join(path.dirname(this.file),'mirc-data',id,'ini.json');}
  readIni(id){const file=this.dataFile(id);if(!fs.existsSync(file))return {};if(fs.statSync(file).size>1048576)throw Error('INI del addon demasiado grande.');return JSON.parse(fs.readFileSync(file,'utf8'));}

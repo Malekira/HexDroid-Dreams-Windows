@@ -451,7 +451,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
             this.fail(e.message);
           }
         processed++;
-        if((processed>=128||processed>=16&&performance.now()-started>=6)&&this.byteBuffer.indexOf(10)>=0){const socket=this.socket;socket?.pause?.();this.receiveScheduled=setImmediate(()=>{this.receiveScheduled=null;this.receive(Buffer.alloc(0));if(!this.receiveScheduled&&this.socket===socket)socket?.resume?.();});return;}
+        if((processed>=128||processed>=16&&performance.now()-started>=6)&&this.byteBuffer.indexOf(10)>=0){const socket=this.socket;socket?.pause?.();this.receiveScheduled=setImmediate(()=>{this.receiveScheduled=null;this.receive(Buffer.alloc(0));if(!this.receiveScheduled&&!this.runtimeReadHeld&&this.socket===socket)socket?.resume?.();});return;}
       }
     }
     sendRaw(line, { statusCommand = false } = {}) {
@@ -624,6 +624,7 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
       }
     }
     handle(m) {
+      this.mircSnapshotVersion=(this.mircSnapshotVersion||0)+1;
       const { command: c, params: p } = m;
       if(/^\d{3}$/.test(c)&&this.listenerCount('script-raw'))this.emit('script-raw',{command:c,params:[...p],nick:m.nick,prefix:m.prefix});
       if(this.startupPending&&["403","405","471","473","474","475","476","477","489"].includes(c))this.emit("startup-room-failed",{target:p[1]});
@@ -747,8 +748,9 @@ module.exports = (Base, { parseLine, fold, token, cleanText }) =>
         });
       }
       if(['352','354'].includes(c)&&(c==='352'||p[1]==='152')){
-        const nick=p[5],flags=p[6]||'';if(nick){const bot=flags.includes('B');this.userStates.set(fold(nick),{...(this.userStates.get(fold(nick))||{}),bot});this.emit('user-state',{nick,bot});}
+        const nick=p[5],flags=p[6]||'';if(nick){const bot=flags.includes('B'),old=this.userStates.get(fold(nick))||{};const registered=flags.includes('r')||!!old.account;if(!!old.bot!==bot||old.registered!==registered){this.userStates.set(fold(nick),{...old,bot,registered});this.emit('user-state',{nick,bot,registered});}}
       }
+      if(c==='307'&&p[1]){const key=fold(p[1]),old=this.userStates.get(key)||{};if(!old.registered){this.userStates.set(key,{...old,registered:true});this.emit('user-state',{nick:p[1],registered:true});}}
       if(c==='335'&&/\bbot\b/i.test(p.slice(2).join(' '))){const nick=p[1];this.userStates.set(fold(nick),{...(this.userStates.get(fold(nick))||{}),bot:true});this.emit('user-state',{nick,bot:true});}
       if(c==='311'){
         const state={...(this.userStates.get(fold(p[1]))||{}),ident:p[2],host:p[3]};this.userStates.set(fold(p[1]),state);

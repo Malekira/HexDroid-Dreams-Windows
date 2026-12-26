@@ -219,7 +219,7 @@
     label.hidden = !c?.userSearchOpen;
     search.value = c?.userQuery || "";
     const r = oldUsers(...args);
-    $("user-list").scrollTop = c?.userScroll || 0;
+    const next=c?.userScroll||0;if($("user-list").scrollTop!==next)$("user-list").scrollTop=next;
     return r;
   };
   const oldApply = applySettings;

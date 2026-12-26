@@ -186,6 +186,8 @@ class WebClient {
               status,
               headers: {
                 "content-type": response.headers["content-type"] || "",
+                etag:response.headers.etag||"",
+                "last-modified":response.headers["last-modified"]||"",
                 location: location || "",
               },
               body: Buffer.concat(chunks),

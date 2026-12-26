@@ -40,6 +40,7 @@ class SessionManager extends EventEmitter {
     }
     const client = this.factory(profile, s.secrets);
     s.client = client;
+    client.startupTiming={started:performance.now()};
     client.startupPending = true;
     if(client.presence)client.presence.suspended = true;
     client.on("startup-room-failed",({target})=>{if(s.client===client&&s.startup){s.startup.waiting.delete(fold(target));s.startup.check();}});
@@ -74,10 +75,12 @@ class SessionManager extends EventEmitter {
         if (s.client !== client || this.sessions.get(s.profile.id)!==s) return;
         if (type === "status" && data.state === "connected") {
           s.attempt = 0;
+          client.startupTiming.welcomed=performance.now()-client.startupTiming.started;
           this.beginStartup(s, client);
         }
 
         if(s.startup&&((type==='user-state'&&fold(data.nick||'')===fold(client.nick)&&data.account)||(type==='message'&&data.notice&&/^nickserv$/i.test(data.nick||'')&&/(?:you are (?:now |successfully )?identified|password accepted|contrase[ñn]a aceptada|ya est[aá]s identificado|has sido reconocido|ahora est[aá]s identificado|identificad[oa] correctamente|logged in as)/i.test(data.text||''))))s.startup.confirmLogin?.();
+        if(type==='protocol'&&data.direction==='out'&&/^PRIVMSG /i.test(data.line||'')&&client.startupTiming.joined!==undefined&&client.startupTiming.firstMessage===undefined)client.startupTiming.firstMessage=performance.now()-client.startupTiming.started;
         if (type === "channel" && data.own) {
           if (data.action === "join")
             s.channels.set(fold(data.target), data.target);
@@ -85,6 +88,7 @@ class SessionManager extends EventEmitter {
             s.channels.delete(fold(data.target));
         }
         if(type === "channel" && data.own && data.action === "join" && s.startup) {
+          client.startupTiming.joined??=performance.now()-client.startupTiming.started;
           s.startup.joined.add(fold(data.target));s.startup.waiting.delete(fold(data.target));s.startup.check();
         }
         if(type === "server" && s.startup && ["403","405","471","473","474","475","476","477","489"].includes(String(data.code))) {
@@ -156,7 +160,7 @@ class SessionManager extends EventEmitter {
     const phase={waiting:new Set(targets.map(fold)),joined:new Set(),done:false};s.startup=phase;
     phase.check=()=>{
       if(s.stopped||s.client!==client||s.startup!==phase||!phase.done||phase.waiting.size)return;
-      s.startup=null;client.startupPending=false;
+      s.startup=null;client.startupPending=false;client.startupTiming.ready=performance.now()-client.startupTiming.started;
       client.syncAvatars?.();
       if(client.presence){client.presence.suspended=false;client.presence.start();}
       this.emit('event',s.profile.id,'startup-ready',{});
@@ -173,10 +177,10 @@ class SessionManager extends EventEmitter {
       for(const channel of s.channels.values())if(!phase.joined.has(fold(channel))&&!requested.has(fold(channel)))try{client.join(channel);}catch(e){phase.waiting.delete(fold(channel));this.emit('event',s.profile.id,'problem',e.message);}
       phase.check();
     };
-    const startCustom=()=>custom.length?sequence(custom,complete):schedule(complete,0);
-    phase.authorized=!!client.userStates?.get(fold(client.nick))?.account;
-    phase.confirmLogin=()=>{phase.authorized=true;if(phase.awaitingLogin){phase.awaitingLogin=false;clearTimeout(phase.loginTimer);s.timers.delete(phase.loginTimer);startCustom();}};
-    sequence(logins,()=>{if(!logins.length||phase.authorized)startCustom();else{phase.awaitingLogin=true;phase.loginTimer=schedule(()=>this.emit('event',s.profile.id,'problem','No se confirmó el login. Las salas esperan la identificación.'),15000);}});
+    const startCustom=()=>{client.startupTiming.custom=performance.now()-client.startupTiming.started;return custom.length?sequence(custom,complete):schedule(complete,0);};
+    phase.authorized=!!client.userStates?.get(fold(client.nick))?.account;if(phase.authorized)client.startupTiming.login??=performance.now()-client.startupTiming.started;
+    phase.confirmLogin=()=>{client.startupTiming.login=performance.now()-client.startupTiming.started;phase.authorized=true;if(phase.awaitingLogin){phase.awaitingLogin=false;clearTimeout(phase.loginTimer);s.timers.delete(phase.loginTimer);startCustom();}};
+    sequence(logins,()=>{if(!logins.length||phase.authorized)startCustom();else{phase.awaitingLogin=true;phase.loginTimer=schedule(()=>{client.startupTiming.loginTimeout=performance.now()-client.startupTiming.started;this.emit('event',s.profile.id,'problem','No se confirmó el login. Las salas esperan la identificación.');},15000);}});
   }
 
   get(id) {

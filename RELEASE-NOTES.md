@@ -1,3 +1,13 @@
+# DreamsIRC Windows 3.9.4
+
+- Fluidez con salas grandes y addons: INPUT y el eco propio tienen prioridad sobre eventos pendientes; se cede tiempo entre trabajos sin ejecutar simultáneamente el mismo motor ni cruzar cambios de configuración. Los hooks NUMERIC y RAW necesarios siguen disponibles.
+- Eventos IPC por lotes, con distribución local en la interfaz. Mensajes, avisos y listas se refrescan sin reconstruir en cada llegada la cabecera, el perfil y el cuadro de escritura. Se reutilizan las filas visibles y se omiten listas idénticas después de cambios transitorios.
+- La vista dibuja mensajes y eventos recientes con un botón para ver anteriores; los datos de la conversación y el historial siguen disponibles. Deduplicación por índices, sin recorrer todo el historial por mensaje.
+- Nicks y registros HTML se escriben por lotes; se reutilizan consultas de host durante ráfagas y la limpieza SQLite no se repite por cada evento. Se vacían los lotes al consultar, exportar, restaurar y cerrar.
+- Caché SQLite de fotos y miniaturas entre sesiones, con separación por red/cuenta/URL, límite de almacenamiento, caché de 404 y revalidación HTTP. Las URLs automáticas no cambian cada minuto. Un enlace nuevo de metadatos sigue teniendo prioridad; no se asignan fotos sin cuenta autenticada.
+- Los flags r de WHO/WHOX y 307 se registran como información; no se inventan cuentas a partir del nick. Se conservan la espera de autenticación y la posibilidad de confirmación tardía, con diagnóstico de tiempos de inicio.
+- Prueba real nueva: 2001 usuarios, addons .hex y mIRC activos, WHOX y miles de eventos continuos mientras se escriben y envían seis textos completos. Se verifica también que la cola termine y llegue el mensaje final.
+
 # DreamsIRC Windows 3.9.3
 
 - Instalador por usuario para Windows x64, accesos directos y desinstalación. Conserva la carpeta de datos de las versiones portátiles, redes, cuentas, ignorados, historial y complementos.

@@ -1,7 +1,7 @@
 {
   "name": "hexdreams-irc",
   "productName": "DreamsIRC Windows",
-  "version": "3.9.3",
+  "version": "3.9.4",
   "description": "Cliente IRC de escritorio para Windows",
   "private": true,
   "main": "src/main.js",

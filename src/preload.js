@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('dreams', {
   logs: () => ipcRenderer.invoke('app:logs'),
   quit: () => ipcRenderer.invoke('app:quit'),
   copy: text => ipcRenderer.invoke('app:copy', text),
-  onEvent: callback => { const listener = (_, data) => callback(data); ipcRenderer.on('irc:event', listener); return () => ipcRenderer.removeListener('irc:event', listener); }
+  onEvents: callback => {const many=(_,events)=>callback(events),one=(_,event)=>callback([event]);ipcRenderer.on('irc:events',many);ipcRenderer.on('irc:event',one);return()=>{ipcRenderer.removeListener('irc:events',many);ipcRenderer.removeListener('irc:event',one);};},
+  onEvent: callback => {const many=(_,events)=>{for(const event of events)callback(event);},one=(_,event)=>callback(event);ipcRenderer.on('irc:events',many);ipcRenderer.on('irc:event',one);return()=>{ipcRenderer.removeListener('irc:events',many);ipcRenderer.removeListener('irc:event',one);};}
 });

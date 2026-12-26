@@ -36,7 +36,7 @@ class CloneTracker {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.check();
-    }, 50);
+    }, 500);
     this.timer.unref();
   }
   check() {

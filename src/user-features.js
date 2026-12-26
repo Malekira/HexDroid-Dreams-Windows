@@ -962,7 +962,7 @@
   if (api.advanced)
     api.onEvent((event) => {
       if(event.type==='user-state'&&viewing&&viewing.id===event.id&&fold(viewing.nick)===fold(event.nick))showProfile();
-      if(event.type==='users'&&viewing&&viewing.id===event.id){viewing.operatorKey=null;showProfile();}
+      if(event.type==='users'&&viewing&&viewing.id===event.id){const n=network(event.id),own=(selected()?.users||[]).find(user=>fold(bareNick(user,n))===fold(n.nick))||'',key=statusPrefix(own,n);if(viewing.operatorKey!==key){viewing.operatorKey=key;showProfile();}}
       if(event.type==="status"&&event.state==="disconnected"&&viewing?.id===event.id)closeProfile();
       if (event.type === "certificate" && !event.trusted)
         showCertificate(event);

@@ -3,10 +3,21 @@ const {executeInput}=require('../../commands');
 const {token,cleanText}=require('../../irc');
 const iconv=require('iconv-lite');
 const {take}=require('./state');
-function snapshot(client,fields){
- const known=client?.identityCache?client.identityCache.snapshot():[...(client?.userStates||[])].map(([nick,user])=>({nick,...user}));
- const addresses=known.map(user=>({nick:user.nick,ident:user.ident||'',host:user.host||''}));
- return {...fields,server:client?.profile?.host||'',notify:client?.presence?.names||[],channel:/^[#&+!]/.test(fields.chan||''),chan:/^[#&+!]/.test(fields.chan||'')?fields.chan:'',networkName:client?.network||client?.profile?.name||fields.network,me:client?.nick||'',prefixes:client?.prefixes||'~&@%+',rooms:[...(client?.members||[])].map(([name,users])=>({name,users:[...users.values()]})),addresses};
+const snapshotCache=new WeakMap();
+function snapshot(client,fields,{minimal=false}={}){
+ let state={rooms:[],addresses:[],__stateBytes:28};
+ if(!minimal){
+  const saved=client&&snapshotCache.get(client),version=client?.mircSnapshotVersion;
+  if(saved&&typeof version==='number'&&saved.version===version&&saved.socket===client.socket)state=saved.state;
+  else{
+   const known=client?.identityCache?client.identityCache.snapshot():[...(client?.userStates||[])].map(([nick,user])=>({nick,...user}));
+   const addresses=known.map(user=>({nick:user.nick,ident:user.ident||'',host:user.host||''}));
+   const rooms=[...(client?.members||[])].map(([name,users])=>({name,users:[...users.values()]}));
+   state={rooms,addresses,__stateBytes:JSON.stringify({rooms,addresses}).length};
+   if(client&&typeof version==='number')snapshotCache.set(client,{version,socket:client.socket,state});
+  }
+ }
+ return {...fields,server:client?.profile?.host||'',notify:client?.presence?.names||[],channel:/^[#&+!]/.test(fields.chan||''),chan:/^[#&+!]/.test(fields.chan||'')?fields.chan:'',networkName:client?.network||client?.profile?.name||fields.network,me:client?.nick||'',prefixes:client?.prefixes||'~&@%+',...state};
 }
 function prepare(actions,fields,client){
  if(!Array.isArray(actions)||actions.length>200)throw Error('Lote mSL demasiado grande.');
@@ -55,7 +66,7 @@ class MircHost {
    const network=action.network||fields.network,client=this.client(network);
    if(!snapshots.has(network))snapshots.set(network,{client,socket:client?.socket});
    if(!queries.has(network))queries.set(network,[...(fields.queries||[])]);
-   const a=prepare([action],{...fields,buffer:action.buffer||fields.buffer,addresses:snapshots.get(network).client?snapshot(snapshots.get(network).client,fields).addresses:[],queries:queries.get(network)},client)[0];return {...a,network};
+   const a=prepare([action],{...fields,buffer:action.buffer||fields.buffer,addresses:action.type==='ban'&&snapshots.get(network).client?snapshot(snapshots.get(network).client,fields).addresses:[],queries:queries.get(network)},client)[0];return {...a,network};
   });
   const sessionValid=network=>{const saved=snapshots.get(network);return this.client(network)===saved.client&&saved.client?.ready&&saved.client.socket===saved.socket;};
   for(const a of batch){

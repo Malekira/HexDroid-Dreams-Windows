@@ -150,6 +150,7 @@ class HistoryStore {
     for(;;){const rows=query.all(cursor,end,...args);if(!rows.length)break;for(const row of rows){cursor=row.id;yield row;}}
   }
   prune(days) {
+    const now=Date.now(),key=Number(days);if(this.lastPruneDays===key&&now-(this.lastPruneAt||0)<300000)return;
     this.open();
     if (Number(days) > 0)
       this.db
@@ -157,6 +158,7 @@ class HistoryStore {
         .run(
           new Date(Date.now() - Math.min(36500, days) * 86400000).toISOString(),
         );
+    this.lastPruneAt=now;this.lastPruneDays=key;
   }
   redact(network, msgid) {
     this.open();

@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const api = window.dreams;
+const api = {...window.dreams};
+if(api.onEvents){const listeners=new Set();api.onEvent=callback=>{listeners.add(callback);return()=>listeners.delete(callback);};api.onEvents(events=>{for(const event of events)for(const callback of listeners)try{callback(event);}catch(error){console.error('Evento de interfaz',error);}});}
 let appVersion = '0.4.0';
 let config = { settings: {}, profiles: [] }, active = null, selectedNetworkId = null, toastTimer, saveQueue = Promise.resolve();
 let workspace = new DreamsWorkspace.Workspace();
@@ -175,8 +176,7 @@ function messageRenderContext(id, c) {
   messageRows.set(c, cache);
   while (messageRows.size > 8)
     messageRows.delete(messageRows.keys().next().value);
-  const ids = new Set(c.messages.map((m) => m.id));
-  for (const id of cache.keys()) if (!ids.has(id)) cache.delete(id);
+  while(cache.size>1000)cache.delete(cache.keys().next().value);
   return { background, foreground, key, cache };
 }
 function syncMessageChildren(parent, children) {
@@ -351,6 +351,36 @@ function messageRow(id, c, m, context) {
 window.getDreamsMessageRow = messageRow;
 window.getDreamsMessageContext = messageRenderContext;
 window.syncDreamsMessageChildren = syncMessageChildren;
+let renderedAvatarView='';
+const recentViews=new WeakMap();
+function recentMessages(c){
+  const limit=c.visibleMessageLimit||400,eventLimit=c.visibleEventLimit||150;
+  const holding=c.follow===false,eventHolding=c.eventsFollow===false;
+  let view=recentViews.get(c);
+  const reset=!view||view.source!==c.messages||view.length>c.messages.length||
+    view.last&&c.messages[view.length-1]!==view.last||view.limit!==limit||view.eventLimit!==eventLimit||
+    view.holding&&!holding||view.eventHolding&&!eventHolding;
+  if(reset){
+    const old=view;
+    const stop=rows=>rows?.length?rows.at(-1).index:Infinity;
+    view={source:c.messages,length:0,chat:[],events:[],limit,eventLimit,
+      chatStop:holding?stop(old?.chat):Infinity,eventStop:eventHolding?stop(old?.events):Infinity};
+    recentViews.set(c,view);
+  }else{
+    if(holding&&!view.holding)view.chatStop=view.chat.at(-1)?.index??Infinity;
+    if(eventHolding&&!view.eventHolding)view.eventStop=view.events.at(-1)?.index??Infinity;
+  }
+  view.holding=holding;view.eventHolding=eventHolding;
+  for(let i=view.length;i<c.messages.length;i++){
+    const m=c.messages[i];
+    if(i>(m.event?view.eventStop:view.chatStop))continue;
+    const rows=m.event?view.events:view.chat;rows.push({message:m,index:i});
+    if(rows.length>(m.event?eventLimit:limit))rows.shift();
+  }
+  view.length=c.messages.length;view.last=c.messages.at(-1);
+  return [...view.chat,...view.events].sort((a,b)=>a.index-b.index).map(row=>row.message);
+}
+window.getDreamsRecentMessages=recentMessages;
 function renderMessages(preserveScroll = false) {
   const list = $("messages"),
     c = selected(),
@@ -365,7 +395,6 @@ function renderMessages(preserveScroll = false) {
   }
   const signature = JSON.stringify([
     profile(active.id)?.photo,
-    network(active.id).avatarRevision,
     c.revision,
     c.messages.at(-1)?.pending,
     c.messages.at(-1)?.failed,
@@ -387,9 +416,9 @@ function renderMessages(preserveScroll = false) {
     config.settings.showEvents,
     config.settings.statusFilters,
     network(active.id).state,
-    c.muted,
+    c.muted,c.follow,c.eventsFollow,
   ]);
-  if (signature === lastMessageView) return;
+  const avatarView=active.id+'|'+network(active.id).avatarRevision;if(signature===lastMessageView){if(renderedAvatarView!==avatarView){renderedAvatarView=avatarView;window.refreshDreamsAvatarViews?.(active.id,'');}return;}renderedAvatarView=avatarView;
   const anchor =
     preserveScroll && !c.follow
       ? [...list.querySelectorAll("[data-message-id]")].find(
@@ -403,7 +432,7 @@ function renderMessages(preserveScroll = false) {
   const context = messageRenderContext(active.id, c),
     messageNodes = [],
     eventNodes = [];
-  const visible = c.messages.filter(
+  const visible = (query?c.messages:recentMessages(c)).filter(
     (m) =>
       (c.kind!=="server"||!window.DreamsStatus||DreamsStatus.visible(m,config.settings.statusFilters)) &&
       (m.eventType !== "clones" || config.settings.showClones !== false) &&
@@ -427,6 +456,7 @@ function renderMessages(preserveScroll = false) {
       ),
     );
   if(c.kind==='server'&&!visible.length&&c.messages.length){const review=el('button','secondary status-review-filters','Revisar filtros de Status');review.onclick=()=>window.openDreamsStatusSettings?.();messageNodes.push(review);}
+  if(!query&&c.messages.length>visible.length){const more=el('button','secondary','Ver mensajes anteriores');more.onclick=()=>{c.visibleMessageLimit=(c.visibleMessageLimit||400)+400;c.visibleEventLimit=(c.visibleEventLimit||150)+150;lastMessageView='';renderMessages(true);};messageNodes.push(more);}
   let day = "";
   for (const m of visible) {
     const date = new Date(m.time),
@@ -475,7 +505,7 @@ function renderUsers() {
   if(key!==lastUserConversation){lastUserConversation=key;userRows.clear();list.scrollTop=0;}
   const rank=user=>{const i=n?.prefixes.indexOf(user[0]);return i<0?999:i;};
   if(rosterCache.source!==c?.users||rosterCache.key!==key||rosterCache.query!==query||rosterCache.prefixes!==n?.prefixes){const sorted=[...(c?.users||[])].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));rosterCache={source:c?.users,key,query,prefixes:n?.prefixes,users:sorted.filter(user=>fold(user).includes(query)),total:sorted.length,version:rosterCache.version+1};}
-  const users=rosterCache.users,virtual=users.length>150,rowHeight=44,visibleCount=Math.ceil((list.clientHeight||600)/rowHeight),start=virtual?Math.max(0,Math.min(users.length-1,Math.floor(list.scrollTop/rowHeight))-10):0,end=virtual?Math.min(users.length,start+visibleCount+20):users.length;
+  const users=rosterCache.users,virtual=users.length>80,rowHeight=44,visibleCount=Math.ceil((list.clientHeight||600)/rowHeight),start=virtual?Math.max(0,Math.min(users.length-1,Math.floor(list.scrollTop/rowHeight))-10):0,end=virtual?Math.min(users.length,start+visibleCount+20):users.length;
   rosterCache.visible=users.slice(start,end);
   const view=[rosterCache.version,n?.avatarRevision,start,end,config.settings.mediaEnabled,config.settings.showAvatars].join('|');
   if(view===lastUsersView)return;lastUsersView=view;
@@ -500,7 +530,7 @@ function renderUsers() {
       photo = avatarFor(active.id, bare),
       cached = userRows.get(user);
     liveUsers.add(user);
-    if (cached?.photo === photo && cached?.node && cached.version===rosterCache.version) {
+    if (cached?.photo === photo && cached?.node) {
       nodes.push(cached.node);
       continue;
     }
@@ -531,6 +561,7 @@ function renderUsers() {
       choose(id, bare);
     };
     b.onkeydown = (e) => {
+      const users=rosterCache.users,virtual=users.length>80;
       if(virtual&&['ArrowUp','ArrowDown','Home','End'].includes(e.key)){e.preventDefault();let index=users.indexOf(user);index=e.key==='Home'?0:e.key==='End'?users.length-1:Math.max(0,Math.min(users.length-1,index+(e.key==='ArrowUp'?-1:1)));list.scrollTop=index*rowHeight;lastUsersView='';renderUsers();userRows.get(users[index])?.node.focus();}
       else if (e.key === "Enter") {e.preventDefault();choose(id,bare);}
     };
@@ -546,11 +577,15 @@ function renderUsers() {
 $('user-list').addEventListener('scroll',()=>{if(rosterFrame)return;rosterFrame=requestAnimationFrame(()=>{rosterFrame=null;renderUsers();window.loadDreamsAvatars?.();});},{passive:true});
 window.refreshDreamsAvatarViews=(id,nick,previousAccount)=>{
   const key=fold(nick),account=previousAccount||network(id).userStates?.[key]?.account;if(active?.id===id)renderUsers();
-  for(const picture of document.querySelectorAll('.avatar[data-network]')){if(picture.dataset.network!==id||(picture.dataset.nick!==key&&(!account||fold(picture.dataset.account)!==fold(account))))continue;const src=avatarFor(id,picture.dataset.nick,'messages',picture.dataset.account),img=picture.querySelector('img'),next=src||'assets/user-silhouette.svg';if(img?.getAttribute('src')!==next){const image=el('img');image.src=next;image.alt=src?nick:'Sin foto';image.draggable=false;picture.replaceChildren(image);}const cache=picture.closest('[data-message-id]')?._dreamsPhotoCache;if(cache)cache.photo=src;}
+  for(const picture of document.querySelectorAll('.avatar[data-network]')){if(picture.dataset.network!==id||(key&&picture.dataset.nick!==key&&(!account||fold(picture.dataset.account)!==fold(account))))continue;const src=avatarFor(id,picture.dataset.nick,'messages',picture.dataset.account),img=picture.querySelector('img'),next=src||'assets/user-silhouette.svg';if(img?.getAttribute('src')!==next){const image=el('img');image.src=next;image.alt=src?nick:'Sin foto';image.draggable=false;picture.replaceChildren(image);}const cache=picture.closest('[data-message-id]')?._dreamsPhotoCache;if(cache)cache.photo=src;}
   for(const button of document.querySelectorAll('.mdi-user[data-nick]'))if(fold(button.dataset.nick)===key&&button.closest('[data-network]')?.dataset.network===id){const photo=avatarFor(id,nick),picture=button.querySelector('.user-avatar');if(picture&&button._photo!==photo){button._photo=photo;const image=el('img');image.src=photo||'assets/user-silhouette.svg';image.alt=photo?nick:'Sin foto';picture.replaceChildren(image);}}
   if((active?.id||selectedNetworkId)===id&&key===fold(network(id).nick)){const picture=document.querySelector('.sidebar-footer>.avatar'),src=avatarFor(id,nick);if(picture&&src&&picture.querySelector('img')?.getAttribute('src')!==src){const img=el('img');img.src=src;img.alt='Tu foto';picture.replaceChildren(img);}else if(picture&&!src){const img=el('img');img.src='assets/user-silhouette.svg';img.alt='Sin foto';picture.replaceChildren(img);}}
   window.refreshDreamsUserPhoto?.();
 };
+let messagePaintTimer;
+function scheduleMessagePaint(){if(messagePaintTimer)return;messagePaintTimer=setTimeout(()=>{messagePaintTimer=null;renderMessages(true);renderSidebar();renderTabs();window.loadDreamsAvatars?.();window.refreshDreamsNetworkActivity?.();window.refreshDreamsMessageMirrors?.();},75);}
+let roomActivityTimer;
+function scheduleRoomActivity(){if(roomActivityTimer)return;roomActivityTimer=setTimeout(()=>{roomActivityTimer=null;renderMessages(true);renderUsers();renderSidebar();renderTabs();window.loadDreamsAvatars?.();window.refreshDreamsNetworkActivity?.();window.refreshDreamsMessageMirrors?.();},100);}
 let rosterUpdateFrame,rosterUpdates=new Map();
 function scheduleRosterRender(id,target){rosterUpdates.set(id+'|'+fold(target),{id,target});if(rosterUpdateFrame)return;rosterUpdateFrame=requestAnimationFrame(()=>{rosterUpdateFrame=null;for(const update of rosterUpdates.values()){if(active?.id===update.id&&fold(active.target)===fold(update.target)){renderUsers();const info=$('footer-info');if(info)info.textContent=info.textContent.replace(/Usuarios: \d+/, 'Usuarios: '+(selected()?.users.length||0));}window.refreshDreamsMirrorRosters?.(update.id,update.target);}rosterUpdates.clear();});}
 function statusPrefix(user,n){let i=0;while(i<user.length&&n.prefixes.includes(user[i]))i++;return user.slice(0,i);}
@@ -598,6 +633,7 @@ function applyConversationUsers(){const collapsed=config.settings.usersCollapsed
 function togglePanel(key) { if(key==='showUsers'&&selected()){if(selected().kind==='server'&&!selected().profileVisible)return;selected().showUsers=!conversationShowsUsers();applyConversationUsers();render();return;}config.settings[key] = !config.settings[key]; applySettings(); persist().catch(() => {}); }
 function goLatest() {
   const c = selected(); if (!c) return;
+  c.visibleMessageLimit=400;if(c.eventsFollow!==false)c.visibleEventLimit=150;lastMessageView='';
   c.follow = true; c.unread = 0; c.mentions = 0; c.firstUnreadId = null; $('message-search').value = '';
   renderMessages(); $('messages').scrollTop = $('messages').scrollHeight; $('new-messages').hidden = true; renderHeader(); renderSidebar(); renderTabs();
 }
@@ -702,7 +738,8 @@ function userMenu(event,id,c,nick) {
 }
 function effectiveComposerSettings(id=active?.id){const p=profile(id),s={...config.settings};if(p?.textColor)s.textColor=p.textColor;if(p?.textStyle){s.composerBold=p.textStyle.includes('bold');s.composerItalic=p.textStyle.includes('italic');s.composerUnderline=p.textStyle.includes('underline');}return s;}
 function composeText(text){const service=DreamsServices.outgoingTarget(text,active?.target);if(DreamsServices.isService(service))return DreamsFormatting.plain(text);const s=effectiveComposerSettings(),colorIndex=s.textColor?DreamsFormatting.colors.findIndex(c=>c.toLowerCase()===s.textColor.toLowerCase()):s.composerColor,prefix=(s.composerBold?'\x02':'')+(s.composerItalic?'\x1d':'')+(s.composerUnderline?'\x1f':'')+(s.textColor?DreamsWriting.colorCode(s.textColor):Number.isInteger(colorIndex)&&colorIndex>=0?'\x03'+String(colorIndex).padStart(2,'0'):'');text=window.prepareDreamsOutgoing?.(text,prefix)??text;if(!prefix)return text;const wrap=value=>value.split('\n').filter(line=>DreamsFormatting.plain(line).trim()).map(line=>prefix+line+'\x0f').join('\n');if(text.startsWith('/')){const m=/^(\/(?:me)\s+|\/(?:msg|notice)\s+\S+\s+)([\s\S]*)$/i.exec(text);return m?m[1]+wrap(m[2]):text;}return wrap(text);}
-function applyComposerStyle(){const s=effectiveComposerSettings(),i=$('message-input');i.style.color=config.settings.roomAppearance?.inputText?DreamsFormatting.readableColor(config.settings.roomAppearance.inputText,getComputedStyle(i).backgroundColor):s.textColor?DreamsFormatting.readableColor(s.textColor,getComputedStyle($('message-input')).backgroundColor):Number.isInteger(s.composerColor)?DreamsFormatting.readableColor(DreamsFormatting.colors[s.composerColor],getComputedStyle($('message-input')).backgroundColor):DreamsFormatting.readableColor(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),getComputedStyle(i).backgroundColor);i.style.fontWeight=s.composerBold?'700':'';i.style.fontStyle=s.composerItalic?'italic':'';i.style.textDecoration=s.composerUnderline?'underline':'';for(const b of document.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(b.dataset.format==='color'?!!s.textColor||Number.isInteger(s.composerColor):!!s[{bold:'composerBold',italic:'composerItalic',underline:'composerUnderline'}[b.dataset.format]]));}
+let composerStyleKey='';
+function applyComposerStyle(){const key=JSON.stringify([active?.id,config.settings.roomAppearance,config.settings.textColor,config.settings.composerColor,config.settings.composerBold,config.settings.composerItalic,config.settings.composerUnderline,profile(active?.id)?.textColor,profile(active?.id)?.textStyle,window.dreamsSettingsRevision]);if(key===composerStyleKey)return;composerStyleKey=key;const s=effectiveComposerSettings(),i=$('message-input');i.style.color=config.settings.roomAppearance?.inputText?DreamsFormatting.readableColor(config.settings.roomAppearance.inputText,getComputedStyle(i).backgroundColor):s.textColor?DreamsFormatting.readableColor(s.textColor,getComputedStyle($('message-input')).backgroundColor):Number.isInteger(s.composerColor)?DreamsFormatting.readableColor(DreamsFormatting.colors[s.composerColor],getComputedStyle($('message-input')).backgroundColor):DreamsFormatting.readableColor(getComputedStyle(document.documentElement).getPropertyValue('--text').trim(),getComputedStyle(i).backgroundColor);i.style.fontWeight=s.composerBold?'700':'';i.style.fontStyle=s.composerItalic?'italic':'';i.style.textDecoration=s.composerUnderline?'underline':'';for(const b of document.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(b.dataset.format==='color'?!!s.textColor||Number.isInteger(s.composerColor):!!s[{bold:'composerBold',italic:'composerItalic',underline:'composerUnderline'}[b.dataset.format]]));}
 function previewFormat(){applyComposerStyle();$('format-preview').hidden=true;}
 document.querySelectorAll('[data-format]').forEach(button=>button.onclick=event=>{const type=button.dataset.format;if(type==='color'){contextMenu.show(event,'Color permanente para escribir',[{label:'Sin color',action:()=>{config.settings.composerColor=null;const p=profile(active?.id);if(p)delete p.textColor;previewFormat();persist().catch(()=>{});}},...DreamsFormatting.colors.slice(0,16).map((color,i)=>({label:'Color '+String(i).padStart(2,'0'),color,action:()=>{config.settings.composerColor=i;const p=profile(active?.id);if(p)p.textColor=color;applySettings();previewFormat();persist().catch(()=>{});$('message-input').focus();}}))]);}else{const key={bold:'composerBold',italic:'composerItalic',underline:'composerUnderline'}[type];const current=effectiveComposerSettings();config.settings[key]=!current[key];const p=profile(active?.id);if(p?.textStyle){current[key]=config.settings[key];p.textStyle=[current.composerBold?'bold':'',current.composerItalic?'italic':'',current.composerUnderline?'underline':''].filter(Boolean).join('-')||'normal';}previewFormat();persist().catch(()=>{});$('message-input').focus();}});
 function filterSettings() {
@@ -892,7 +929,7 @@ api.onEvent(event => {
     case 'server': addMessage(id,event.target||'*',{event:true,statusCategory:event.error?'errors':event.whois?'queries':event.code?'commands':'server',code:event.code,text:event.text,error:event.error,time:event.time||new Date().toISOString(),statusEventId:event.statusEventId}); break;
     case 'notice-log': addMessage(id,'*notices*',event);break;
     case 'notify-host-update': {const c=n.conversations.get(fold('*notify*'));if(c)for(const message of c.messages)if(message.presenceKey===event.presenceKey)message.text=message.text.replace(' (host no disponible)',event.address);lastMessageView='';break;}
-    case 'notify-log': addMessage(id,'*notify*',{...event,event:true,eventType:'notify',activity:true});break;
+    case 'notify-log': addMessage(id,'*notify*',{...event,event:true,eventType:'notify',activity:true});scheduleMessagePaint();return;
     case 'query': conversation(id,event.target);if(event.whois)window.openDreamsWhois?.(id,event.whois,{request:false});break;
     case 'modes': conversation(id,event.target).modes = event.text; break;
     case 'presence': {
@@ -901,7 +938,7 @@ api.onEvent(event => {
       break;
     }
     case 'delivery': {if(typeof event.clientId!=='string')break;n.deliveryStates||=new Map();n.deliveryStates.set(event.clientId,event);if(n.deliveryStates.size>256)n.deliveryStates.delete(n.deliveryStates.keys().next().value);for(const c of n.conversations.values())for(const m of c.messages)if(m.clientId===event.clientId){applyDelivery(m,event);c.revision=(c.revision||0)+1;}lastMessageView='';break;}
-    case 'message': addMessage(id, event.target && event.target !== '*' ? event.target : '*', event); break;
+    case 'message': addMessage(id, event.target && event.target !== '*' ? event.target : '*', event);scheduleMessagePaint();return;
     case 'users': {const c=conversation(id,event.target),ownStatus=users=>statusPrefix(users.find(user=>fold(bareNick(user,n))===fold(n.nick))||'',n),before=ownStatus(c.users);if(event.prefixes)n.prefixes=event.prefixes;if(event.prefixModes)n.prefixModes=event.prefixModes;c.users=event.users.map(user=>statusPrefix(user,n)+bareNick(user,n));if(before!==ownStatus(c.users))scheduleRender();else scheduleRosterRender(id,event.target);return;}
     case 'oper-state':n.ircOper=event.oper;break;
     case 'topic': conversation(id, event.target).topic = event.text; break;
@@ -912,14 +949,15 @@ api.onEvent(event => {
       const verb = { join: 'ha entrado en la sala', part: 'ha salido de la sala', quit: 'se ha desconectado', kick: 'ha sido expulsado' }[event.action];
       addMessage(id, event.target, { event: true,eventType:event.action,nick:event.nick,ident:event.ident||'',host:event.host||'',reason:(event.by?'Por '+event.by+' · ':'')+(event.reason||''),own:event.own, activity:config.settings.highlightEvents!==false, text: event.nick + ' ' + verb });
       if (event.own && event.action === 'join') choose(id,event.target,false);
+      if(!event.own){scheduleRoomActivity();return;}
       break;
     }
-    case 'room-event':addMessage(id,event.target,{event:true,text:event.text,eventType:event.eventType||'sanction',activity:config.settings.highlightEvents!==false});break;
-    case 'clones': addMessage(id,event.target,{event:true,eventType:'clones',nicks:event.nicks,host:event.host,activity:config.settings.showClones!==false&&config.settings.highlightEvents!==false,text:'Posibles clones (mismo host): '+event.nicks.join(', ')});break;
+    case 'room-event':addMessage(id,event.target,{event:true,text:event.text,eventType:event.eventType||'sanction',activity:config.settings.highlightEvents!==false});scheduleRoomActivity();return;
+    case 'clones': addMessage(id,event.target,{event:true,eventType:'clones',nicks:event.nicks,host:event.host,activity:config.settings.showClones!==false&&config.settings.highlightEvents!==false,text:'Posibles clones (mismo host): '+event.nicks.join(', ')});scheduleRoomActivity();return;
     case 'nick': {
       for(const c of n.conversations.values())if(c.kind==='channel'&&((event.targets||[]).some(t=>fold(t)===fold(c.name))||c.users.some(u=>[fold(event.old),fold(event.nick)].includes(fold(bareNick(u,n))))))addMessage(id,c.name,{event:true,eventType:'nick',oldNick:event.old,nick:event.nick,own:event.own,activity:config.settings.highlightEvents!==false,text:event.old+' → '+event.nick+' cambió de nick'});
       if (event.own) n.nick = event.nick;
-      for(const c of n.conversations.values())c.users=c.users.map(user=>fold(bareNick(user,n))===fold(event.old)?statusPrefix(user,n)+event.nick:user);
+      for(const c of n.conversations.values())if(c.users.length<=80)c.users=c.users.map(user=>fold(bareNick(user,n))===fold(event.old)?statusPrefix(user,n)+event.nick:user);
       if(fold(event.old)!==fold(event.nick)&&n.userStates?.[fold(event.old)]){n.userStates[fold(event.nick)]=n.userStates[fold(event.old)];delete n.userStates[fold(event.old)];}
       if(n.avatars){const photo=n.avatars[fold(event.old)];delete n.avatars[fold(event.old)];delete n.avatars[fold(event.nick)];if(photo&&n.userStates?.[fold(event.nick)]?.account)n.avatars[fold(event.nick)]=photo;n.avatarRevision=(n.avatarRevision||0)+1;}
       const old = n.conversations.get(fold(event.old));
@@ -930,6 +968,7 @@ api.onEvent(event => {
         n.conversations.set(fold(event.nick), old);
         if (active?.id === id && fold(active.target) === fold(event.old)) active.target = event.nick;
       }
+      if(!event.own&&!old){scheduleRoomActivity();return;}
       break;
     }
   }

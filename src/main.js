@@ -52,21 +52,9 @@ process.on("uncaughtException", fatal);
 process.on("unhandledRejection", (error) =>
   fatal(error instanceof Error ? error : new Error(String(error))),
 );
-function emit(id, type, data) {
-  if (quitting) return;
-  if (window && !window.isDestroyed() && !window.webContents.isDestroyed())
-    try {
-      window.webContents.send("irc:event", {
-        ...data,
-        id,
-        type,
-        subtype: data?.type,
-        transferId: data?.id,
-      });
-    } catch (error) {
-      if (!quitting) log("Evento no entregado: " + error.message);
-    }
-}
+const eventBatcher=new (require('./services/event-batcher').EventBatcher)(events=>{if(!quitting&&window&&!window.isDestroyed()&&!window.webContents.isDestroyed())try{window.webContents.send('irc:events',events);}catch(error){log('Eventos no entregados: '+error.message);}});
+function emit(id,type,data){if(quitting||!window||window.isDestroyed()||window.webContents.isDestroyed())return;const event={...data,id,type,subtype:data?.type,transferId:data?.id};try{if(type==='delivery'||type==='message'&&data.own){eventBatcher.flush();window.webContents.send('irc:event',event);}else eventBatcher.push(event);}catch(error){if(!quitting)log('Evento no entregado: '+error.message);}}
+
 function register(name, handler) {
   ipcMain.handle(name, async (event, ...args) => {
     if (
@@ -171,7 +159,7 @@ function createWindow() {
     if (process.platform === "win32") window.setOverlayIcon(null, "");
   });
   window.on("closed", () => {
-    window = null;
+    eventBatcher.clear();window = null;
     if(historyWindow&&!historyWindow.isDestroyed())historyWindow.close();
   });
 }
@@ -333,7 +321,7 @@ else {
     })
     .catch(fatal);
   app.on("before-quit", () => {
-    quitting = true;
+    quitting = true;eventBatcher.clear();
     electron.globalShortcut.unregisterAll();
     if(store&&config)try{config.workspace={networks:[],active:null};store.save(config);}catch(error){log(error.message);}
     appUpdates?.close();

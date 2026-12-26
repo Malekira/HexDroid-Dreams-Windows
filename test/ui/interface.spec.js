@@ -212,12 +212,17 @@ test('Room bursts retain all messages without losing the reading position or unr
     const id=JSON.parse(localStorage.getItem('dreams-test')).profiles[0].id;
     for(let i=0;i<900;i++) window.__emit({id,type:'message',target:'#general',nick:'Luna',text:'burst '+i,time:new Date().toISOString()});
   });
+  await expect(page.locator('.message')).toHaveCount(400);
+  expect(await page.evaluate(()=>selected().messages.filter(m=>!m.event).length)).toBe(900);
+  await page.getByRole('button',{name:'Ver mensajes anteriores',exact:true}).click();
+  await page.getByRole('button',{name:'Ver mensajes anteriores',exact:true}).click();
   await expect(page.locator('.message')).toHaveCount(900);
   await expect(page.locator('.message-text').first()).toHaveText('burst 0');
   await page.locator('#messages').evaluate(node => {node.scrollTop=100;node.dispatchEvent(new Event('scroll'));});
   const before=await page.locator('#messages').evaluate(node => node.scrollTop);
   await page.evaluate(() => {
     const id=JSON.parse(localStorage.getItem('dreams-test')).profiles[0].id;
+    for(let i=0;i<1000;i++)window.__emit({id,type:'message',target:'#general',nick:'Luna',text:'More activity '+i,time:new Date().toISOString()});
     window.__emit({id,type:'message',target:'#general',nick:'Luna',text:'Dreamer: new unread',time:new Date().toISOString()});
   });
   await expect(page.locator('#first-unread')).toBeHidden();await expect(page.locator('#new-messages')).toBeVisible();
@@ -225,6 +230,7 @@ test('Room bursts retain all messages without losing the reading position or unr
   await page.locator('#new-messages').click();
   await expect(page.locator('#new-messages')).toBeHidden();
   await expect(page.locator('#messages')).toContainText('new unread');
+  await expect(page.locator('.message')).toHaveCount(400);
   expect(errors).toEqual([]);
 });
 test('Editing a profile never misrepresents the security of its existing connection', async ({page}) => {

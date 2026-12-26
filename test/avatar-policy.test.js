@@ -8,13 +8,13 @@ test('Chat legacy GECOS decodes only a photo path from the official hosts',()=>{
  for(const value of ['https://evil.example/a.png','//evil.example/a.png','https://images.chateagratis.net.evil.example/a.png','?v=1','#'])assert.equal(legacyPhoto(encode(value)),null);
  assert.equal(legacyPhoto('Nombre real normal'),null);assert.equal(normalizePhoto('file:///tmp/image.png'),null);
 });
-test('Avatar resolution prioritizes usable metadata, falls back when absent, and versions the official fallback without changing explicit metadata versions',()=>{
+test('Avatar resolution prioritizes usable metadata, falls back when absent, and keeps fallback URLs stable without changing explicit metadata versions',()=>{
  const template='https://chat-avatars.chateagratis.net/avatar/Chat/{Nick}.png',state={account:'ALIce',metadata:{avatar:'https://chat-avatars.chateagratis.net/published.png?v=123'},legacyPhoto:'/legacy.png',avatarVersion:3};
  assert.equal(resolveAvatar({state,nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/published.png?v=123');
- assert.equal(resolveAvatar({state:{account:'Alice',metadata:{avatar:''},legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
- assert.equal(resolveAvatar({state:{account:'Alice',legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png?v=2');
- assert.equal(resolveAvatar({state:{account:'ALIce'},nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/avatar/Chat/ALIce.png?v=2');
- assert.notEqual(resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:120000}).url,resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:180000}).url);
+ assert.equal(resolveAvatar({state:{account:'Alice',metadata:{avatar:''},legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png');
+ assert.equal(resolveAvatar({state:{account:'Alice',legacyPhoto:'/legacy.png'},nick:'Alice',template,now:120000}).url,'https://chat-avatars.chateagratis.net/legacy.png');
+ assert.equal(resolveAvatar({state:{account:'ALIce'},nick:'ALIce',template,now:120000}).url,'https://chat-avatars.chateagratis.net/avatar/Chat/ALIce.png');
+ assert.equal(resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:120000}).url,resolveAvatar({state:{account:'Alice'},nick:'Alice',template,now:180000}).url);
  assert.equal(resolveAvatar({nick:'Alice',template,state:{account:'Alice',metadata:{avatar:'https://unconfigured.example/photo.png'}},automatic:true}).url,'https://unconfigured.example/photo.png');
 });
 test('Web GECOS metadata is not displayed as an encoded real name; ordinary names are preserved',()=>{
@@ -35,7 +35,7 @@ test('Message thumbnail loading is independent of user-list photos and still hon
 test('VicioChat resolves authenticated account hashes independently of visible nick and other networks',()=>{
  const crypto=require('node:crypto'),account='DramatiiK';
  const options={host:'irc.viciochat.org',nick:'NoToy',state:{account},automatic:true,now:60000};
- const result=resolveAvatar(options);assert.equal(result.source,'provider');assert.equal(result.url,'https://www.viciochat.org/auth/assets/uploads/users/'+crypto.createHash('md5').update(account.toLowerCase()).digest('hex')+'?v=1');
+ const result=resolveAvatar(options);assert.equal(result.source,'provider');assert.equal(result.url,'https://www.viciochat.org/auth/assets/uploads/users/'+crypto.createHash('md5').update(account.toLowerCase()).digest('hex'));
  assert.equal(resolveAvatar({...options,nick:'Otro'}).url,result.url);
  assert.equal(resolveAvatar({...options,state:{}}).url,null);
  assert.equal(resolveAvatar({...options,host:'irc.other.example'}).url,null);

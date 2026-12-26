@@ -28,7 +28,7 @@
   }
   class Workspace {
     constructor(profiles = [], saved = {}) {
-      this.profiles = profiles; this.networks = new Map(); this.active = null;
+      this.messageIndexes=new WeakMap();this.profiles = profiles; this.networks = new Map(); this.active = null;
       const state = sanitizeWorkspace(saved, profiles);
       for (const n of state.networks) { this.network(n.id).lastTarget = n.lastTarget; for (const c of n.conversations){const view=this.conversation(n.id,c.name);view.muted=c.muted;if(c.sidebarSection)view.sidebarSection=c.sidebarSection;} }
       this.active = state.active || (profiles[0] ? { id: profiles[0].id, target: '*' } : null);
@@ -45,12 +45,13 @@
     choose(id, target) { this.active = { id, target }; const c = this.conversation(id, target); this.network(id).lastTarget = target; c.unread = 0; c.mentions = 0;c.activityUntil=0;c.mentionUntil=0; return c; }
     addMessage(id, target, message) {
       const n = this.network(id), c = this.conversation(id, target);
-      const existing=(message.messageId||message.clientId)&&c.messages.find(m=>(message.messageId&&m.messageId===message.messageId)||(message.clientId&&m.clientId===message.clientId));
-      if(existing){c.revision=(c.revision||0)+1;Object.assign(existing,message,{id:existing.id});return existing;}
+      let index=this.messageIndexes.get(c);if(!index||index.source!==c.messages||index.length!==c.messages.length||index.last!==c.messages.at(-1)){index={source:c.messages,rows:new Map(),length:c.messages.length,last:c.messages.at(-1)};for(const row of c.messages){if(row.messageId)index.rows.set('m:'+row.messageId,row);if(row.clientId)index.rows.set('c:'+row.clientId,row);}this.messageIndexes.set(c,index);}
+      const existing=message.messageId&&index.rows.get('m:'+message.messageId)||message.clientId&&index.rows.get('c:'+message.clientId);
+      if(existing){c.revision=(c.revision||0)+1;Object.assign(existing,message,{id:existing.id});if(existing.messageId)index.rows.set('m:'+existing.messageId,existing);if(existing.clientId)index.rows.set('c:'+existing.clientId,existing);return existing;}
       const nick = fold(n.nick), words = fold(plain(message.text || '')).split(/[^\p{L}\p{N}_\-{}|~]+/u);
       const mention = !message.own && (message.invitation===true||!message.event && !!nick && words.includes(nick));
       const m = { time:new Date().toISOString(), ...message, mention, id: `${Date.now()}-${++Workspace.sequence}` };
-      c.messages.push(m); if (c.kind !== 'channel' && c.messages.length > 600) c.messages.splice(0, c.messages.length - 600);
+      c.messages.push(m);if(m.messageId)index.rows.set('m:'+m.messageId,m);if(m.clientId)index.rows.set('c:'+m.clientId,m);if(c.kind!=='channel'&&c.messages.length>600)for(const old of c.messages.splice(0,c.messages.length-600)){if(old.messageId)index.rows.delete('m:'+old.messageId);if(old.clientId)index.rows.delete('c:'+old.clientId);}index.length=c.messages.length;index.last=m;
       if(!m.own&&!m.historical&&(!m.event||m.activity)){c.activityUntil=Date.now()+4000;if(m.mention)c.mentionUntil=Date.now()+4000;}
       if ((!m.event||m.activity) && !m.own && !m.historical && (!this.active || this.active.id !== id || fold(this.active.target) !== fold(target) || !c.follow)) {
         if (!c.unread) c.firstUnreadId = m.id;

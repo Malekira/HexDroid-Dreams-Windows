@@ -51,6 +51,9 @@ jobs:
       - name: Test large room typing and bounded user lists
         run: node scripts/smoke-large-room-desktop.js
         timeout-minutes: 2
+      - name: Test sustained events and typing with HEX and mIRC addons
+        run: node scripts/smoke-event-storm-desktop.js
+        timeout-minutes: 3
       - name: Test message priority over Notify and slow photos
         run: node scripts/smoke-message-priority-desktop.js
         timeout-minutes: 2
@@ -246,6 +249,13 @@ jobs:
         run: |
           $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
           node scripts/smoke-large-room-desktop.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test packaged sustained events with HEX and mIRC addons
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $env:DREAMS_BINARY = (Resolve-Path "dist/DreamsIRC-win32-x64/DreamsIRC.exe").Path
+          node scripts/smoke-event-storm-desktop.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test packaged message priority over Notify and photos
         timeout-minutes: 2

@@ -45,7 +45,7 @@
     if(!input.value){input.style.height=Math.max(26,parseFloat(getComputedStyle(input).lineHeight)+6)+"px";return;}
     input.style.height = Math.min(150, Math.max(26, input.scrollHeight)) + "px";
   };
-  input.addEventListener("input", resize);
+  let resizeFrame;input.addEventListener("input",()=>{if(resizeFrame)return;resizeFrame=requestAnimationFrame(()=>{resizeFrame=null;resize();});});
   const baseChoose = choose;
   choose = function (...args) {
     const result = baseChoose(...args);
